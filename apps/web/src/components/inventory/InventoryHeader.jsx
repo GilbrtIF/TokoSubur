@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom'; // Import Link di sini
-import { History, ClipboardList, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import PropTypes from 'prop-types';
+import { History, ClipboardList, Upload, PackagePlus } from 'lucide-react';
 
-function InventoryHeader() {
+function InventoryHeader({ onImportClick, onManualStockClick, onOpnameClick }) {
   return (
     <div className="mb-6">
       {/* Breadcrumb */}
@@ -18,20 +19,35 @@ function InventoryHeader() {
           Last updated: Today 09:42 AM
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* ✅ PERBAIKAN: Ubah <button> menjadi <Link> */}
-          <Link 
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
             to="/inventory/history"
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
             <History size={16} /> Riwayat Stok
           </Link>
 
-          <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50">
+          <button
+            type="button"
+            onClick={onOpnameClick}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50"
+          >
             <ClipboardList size={16} /> Stok Opname
           </button>
-          
-          <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-black bg-[#C6F25E] rounded-lg hover:bg-[#b5e04c]">
+
+          <button
+            type="button"
+            onClick={onManualStockClick}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-200 rounded-lg hover:bg-gray-50"
+          >
+            <PackagePlus size={16} /> Catat Stok Manual
+          </button>
+
+          <button
+            type="button"
+            onClick={onImportClick}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-black bg-[#C6F25E] rounded-lg hover:bg-[#b5e04c]"
+          >
             <Upload size={16} /> Import Stok
           </button>
         </div>
@@ -39,5 +55,11 @@ function InventoryHeader() {
     </div>
   );
 }
+
+InventoryHeader.propTypes = {
+  onImportClick: PropTypes.func,
+  onManualStockClick: PropTypes.func,
+  onOpnameClick: PropTypes.func,
+};
 
 export default InventoryHeader;
