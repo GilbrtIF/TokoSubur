@@ -1,65 +1,44 @@
-import { useState, useEffect } from 'react';
-import { Route, Routes, useNavigate, Navigate  } from 'react-router-dom';
-import LoginPage from './pages/LoginPage'; // Sesuaikan path-nya
+import { Route, Routes, Navigate } from 'react-router-dom';
+import MainLayout from './components/layout/MainLayout';
+import { useAuth } from './hooks/useAuth';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import InventoryPage from './pages/InventoryPage';
+import StockHistoryPage from './pages/StockHistoryPage';
+import TransactionsPage from './pages/TransactionsPage';
+/*import SalesAnalyticsPage from './pages/SalesAnalyticsPage';*/
+/*import AIAgentsPage from './pages/AIAgentsPage';*/
+import SettingsPage from './pages/SettingsPage';
 
 function AppSubur() {
-  // ✅ PERBAIKAN 1: Lazy Initialization (Mengatasi error cascading renders)
-  // State langsung membaca dari localStorage saat pertama kali dirender
-  const [token, setToken] = useState(() => {
-    return localStorage.getItem('accessToken') || null;
-  });
-  
-  const navigate = useNavigate();
-
-  const login = (accessToken) => {
-    // 1. Simpan token ke state dan localStorage
-    setToken(accessToken);
-    localStorage.setItem('accessToken', accessToken);
-    
-    // 2. Arahkan ke halaman dashboard
-    navigate('/dashboard');
-  };
-
-  const logout = () => {
-    // Hapus token dari state dan localStorage
-    setToken(null);
-    localStorage.removeItem('accessToken');
-    navigate('/login');
-  };
+  const { isAuthenticated } = useAuth();
 
   return (
     <Routes>
-      {/* Route untuk halaman Login */}
-      <Route 
-        path="/login" 
+      {/* Route Login (Tanpa Sidebar) */}
+      <Route
+        path="/login"
         element={
-          token ? <Navigate to="/dashboard" replace /> : <LoginPage onLoginSuccess={login} />
-        } 
+          isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />
+        }
       />
-      
-      {/* Route untuk halaman Dashboard (Protected Route) */}
-      <Route 
-        path="/dashboard" 
-        element={
-          token ? (
-            <div style={{ padding: '20px', textAlign: 'center' }}>
-              <h1>Selamat Datang di OpenJob!</h1>
-              <p>Anda berhasil login.</p>
-              <p style={{ fontSize: '12px', color: 'gray' }}>Token Anda: {token}</p>
-              <button onClick={logout} style={{ padding: '10px 20px', cursor: 'pointer' }}>
-                Logout
-              </button>
-            </div>
-          ) : (
-            // ✅ PERBAIKAN 2: Gunakan <Navigate> agar URL berubah ke /login
-            // Daripada me-render <LoginPage> di dalam /dashboard
-            <Navigate to="/login" replace />
-          )
-        } 
+
+      {/* Route Utama (Dengan Sidebar / MainLayout) */}
+      {isAuthenticated && (
+        <Route element={<MainLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/inventory/history" element={<StockHistoryPage />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+      )}
+
+      {/* Default & Fallback Route */}
+      <Route
+        path="*"
+        element={<Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />}
       />
-      
-      {/* Default route: Redirect ke /login jika mengakses path sembarang */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
 }

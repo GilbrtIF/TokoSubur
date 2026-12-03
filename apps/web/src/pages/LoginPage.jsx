@@ -1,8 +1,13 @@
 import { useState } from 'react';
-import PropTypes from 'prop-types';
-import LoginInput from "../components/LoginInput";
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { loginService } from '../services/authService';
+import LoginInput from '../components/auth/LoginInput';
 
-function LoginPage({ onLoginSuccess }) {
+function LoginPage() {
+  const { login, sessionExpired } = useAuth();
+  const navigate = useNavigate();
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -10,29 +15,24 @@ function LoginPage({ onLoginSuccess }) {
     setSubmitting(true);
     setErrorMessage('');
 
-    // SIMULASI MOCK API (Disesuaikan dengan username)
-    setTimeout(() => {
-      if (username === 'admin' && password === 'password123') {
-        const fakeToken = 'mock-jwt-token-xyz-123';
-        onLoginSuccess(fakeToken); 
-      } else {
-        setErrorMessage('Username atau password salah (Gunakan: admin / password123)');
-        setSubmitting(false);
-      }
-    }, 1000);
+    try {
+      const response = await loginService({ username, password });
+      login(response.accessToken, response.user);
+      navigate('/dashboard', { replace: true });
+    } catch (error) {
+      setErrorMessage(error.message || 'Login gagal. Silakan coba kembali.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    // Background krem muda dan layout terpusat
     <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-4 font-sans">
-      
-      {/* Card Putih Utama */}
       <div className="w-full max-w-md bg-white rounded-[32px] p-8 md:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
         
         {/* Logo dan Judul */}
         <div className="flex items-center gap-2 mb-8">
           <div className="w-8 h-8 bg-[#C6F25E] rounded-lg flex items-center justify-center">
-            {/* Ikon placeholder untuk logo Subur */}
             <svg className="w-5 h-5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
@@ -47,11 +47,18 @@ function LoginPage({ onLoginSuccess }) {
             Sign in to access the SuburOnline Inventory System.
           </p>
         </div>
-        
-        {/* Komponen Form Input */}
+
         <LoginInput onLogin={handleLogin} submitting={submitting} />
-        
-        {/* Pesan Error */}
+
+        {/* Pesan error dari API atau koneksi jaringan */}
+        {sessionExpired && !errorMessage && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-amber-700 text-sm text-center" role="status">
+              Sesi Anda telah berakhir. Silakan login kembali.
+            </p>
+          </div>
+        )}
+
         {errorMessage && (
           <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl">
             <p className="text-red-600 text-sm text-center" role="alert">
@@ -63,9 +70,5 @@ function LoginPage({ onLoginSuccess }) {
     </div>
   );
 }
-
-LoginPage.propTypes = { 
-  onLoginSuccess: PropTypes.func.isRequired 
-};
 
 export default LoginPage;

@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Dependensi & build
+node_modules/
+
+# Environment lokal (berisi DATABASE_URL, JWT_SECRET, dll.)
+.env
+.env.local

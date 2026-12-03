@@ -1,7 +1,11 @@
+import { useState } from 'react';
+import { User, Eye, EyeOff } from 'lucide-react';
 import PropTypes from 'prop-types';
-import useInput from '../hooks/UseInput'; 
+import useInput from '../../hooks/useInput'; // ✅ Path ini benar karena naik 2 folder ke 'src'
 
 function LoginInput({ onLogin, submitting }) {
+  const [showPassword, setShowPassword] = useState(false);
+
   const [username, onUsernameChange] = useInput('');
   const [password, onPasswordChange] = useInput('');
 
@@ -27,11 +31,8 @@ function LoginInput({ onLogin, submitting }) {
             required
             className="w-full bg-[#F3F4F6] text-gray-700 text-sm rounded-xl px-4 py-3.5 outline-none focus:ring-2 focus:ring-[#C6F25E] transition-all placeholder:text-gray-400"
           />
-          {/* Ikon User */}
           <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-            <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-            </svg>
+            <User className="w-5 h-5 text-gray-400" />
           </div>
         </div>
       </div>
@@ -43,35 +44,24 @@ function LoginInput({ onLogin, submitting }) {
         </label>
         <div className="relative">
           <input
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             placeholder="••••••••••••"
             value={password}
             onChange={onPasswordChange}
             required
             className="w-full bg-[#F3F4F6] text-gray-700 text-sm rounded-xl px-4 py-3.5 outline-none focus:ring-2 focus:ring-[#C6F25E] transition-all placeholder:text-gray-400 tracking-widest"
           />
-          {/* Ikon Mata */}
-          <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-            <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-          </div>
+          
+          {/* Tombol Ikon Mata */}
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors focus:outline-none"
+            aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+          >
+            {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+          </button>
         </div>
-      </div>
-
-      {/* Remember & Forgot Password */}
-      <div className="flex items-center justify-between pt-1 pb-2">
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input 
-            type="checkbox" 
-            className="w-4 h-4 rounded border-gray-300 text-[#C6F25E] focus:ring-[#C6F25E]" 
-          />
-          <span className="text-xs text-gray-500 font-medium">Remember this device</span>
-        </label>
-        <a href="#" className="text-xs text-gray-900 font-semibold hover:underline">
-          Forgot password?
-        </a>
       </div>
 
       {/* Tombol Sign In */}
