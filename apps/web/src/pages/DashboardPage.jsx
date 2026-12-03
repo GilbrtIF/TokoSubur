@@ -1,9 +1,35 @@
-import { useAuth } from '../hooks/useAuth';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useDashboard } from '../hooks/useDashboard';
+import DashboardHeader from '../components/dashboard/DashboardHeader';
+import StatCard from '../components/dashboard/StatCard';
+import RevenueTrendCard from '../components/dashboard/RevenueTrendCard';
+import ChannelShareCard from '../components/dashboard/ChannelShareCard';
+import ProductForecastCard from '../components/dashboard/ProductForecastCard';
+import TopProductsCard from '../components/dashboard/TopProductsCard';
+import { PERIODS } from '../utils/mockDashboard';
+import { downloadDashboardCsv, formatNumber, formatOmzet } from '../utils/dashboardUtils';
+
+const NOTE = 'vs. Previous Period';
+
+function Placeholder({ children }) {
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white py-16 text-center text-sm text-gray-400">{children}</div>
+  );
+}
+Placeholder.propTypes = { children: PropTypes.node };
 
 function DashboardPage() {
-  const { logout, token } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [period, setPeriod] = useState('all');
+  const { data, loading, error } = useDashboard(period);
+
+  const firstName = (user?.name || 'Pengguna').split(' ')[0];
+  const periodLabel = PERIODS.find((p) => p.key === period)?.label ?? '';
 
   const handleLogout = () => {
     logout();
@@ -11,57 +37,49 @@ function DashboardPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      {/* Kartu Sambutan */}
-      <div className="bg-white rounded-[32px] p-8 md:p-12 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100">
-        
-        <div className="flex items-center justify-center w-16 h-16 bg-[#C6F25E] rounded-2xl mb-6">
-          {/* Ikon Bunga/Subur */}
-          <svg className="w-8 h-8 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-          </svg>
-        </div>
+    <div className="mx-auto w-full max-w-7xl">
+      <DashboardHeader
+        name={firstName}
+        period={period}
+        onPeriodChange={setPeriod}
+        onExport={() => data && downloadDashboardCsv(data, periodLabel)}
+        canExport={!!data && !loading}
+      />
 
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Selamat Datang di SuburOnline!
-        </h1>
-        <p className="text-gray-500 mb-8 max-w-lg">
-          Anda berhasil login ke sistem Inventory. Halaman ini adalah <em>placeholder</em> sementara untuk menguji coba Layout dan Routing.
-        </p>
+      {error && <Placeholder>{error}</Placeholder>}
+      {!error && loading && !data && <Placeholder>Memuat data...</Placeholder>}
+      {!error && !loading && !data && <Placeholder>Belum ada data penjualan untuk periode ini.</Placeholder>}
 
-        {/* Kotak Info */}
-        <div className="bg-[#FAF9F6] rounded-2xl p-6 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-gray-100">
-          <div>
-            <p className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-1">Status Akun</p>
-            <p className="text-green-600 font-medium flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-green-500"></span> Aktif
-            </p>
+      {!error && data && (
+        <div className={`space-y-4 transition-opacity md:space-y-5 ${loading ? 'opacity-60' : ''}`}>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+            <StatCard label="Total Omzet" value={formatOmzet(data.kpi.omzet)} delta={data.kpi.delta.omzet} note={NOTE} />
+            <StatCard label="Unit Terjual" value={formatNumber(data.kpi.unit)} delta={data.kpi.delta.unit} note={NOTE} />
+            <StatCard label="Total Transaksi" value={formatNumber(data.kpi.transaksi)} delta={data.kpi.delta.transaksi} note={NOTE} />
+            <StatCard label="SKU Kritis" value={formatNumber(data.kpi.skuKritis)} note="Perlu Tindakan Segera" labelClass="text-rose-500" noteClass="text-gray-400" />
           </div>
-          <div className="md:text-right">
-            <p className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-1">Token Akses</p>
-            <p className="text-xs text-gray-500 font-mono bg-gray-200 px-2 py-1 rounded-md truncate max-w-[200px]">
-              {/* ✅ PERBAIKAN: Tampilkan token dari context */}
-              {token} 
-            </p>
+
+          <div className="grid gap-4 md:gap-5 xl:grid-cols-3">
+            <div className="xl:col-span-2">
+              <RevenueTrendCard trend={data.trend} channels={data.channels} />
+            </div>
+            <ChannelShareCard channels={data.channels} />
+          </div>
+
+          <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+            <ProductForecastCard items={data.forecast} />
+            <TopProductsCard items={data.topProducts} />
           </div>
         </div>
+      )}
 
-        {/* Tombol Logout */}
-        <button 
-          type="button" // ✅ PERBAIKAN: Tambahkan type="button"
-          onClick={handleLogout}
-          className="inline-flex items-center justify-center gap-2 bg-gray-900 hover:bg-black text-white font-medium text-sm rounded-full px-6 py-3 transition-colors"
-        >
-          Logout dari Sistem
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          </svg>
+      <div className="mt-8 flex justify-center">
+        <button type="button" onClick={handleLogout} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50">
+          <LogOut size={14} /> Keluar dari sistem
         </button>
-
       </div>
     </div>
   );
 }
 
-// ✅ PERBAIKAN: Hapus DashboardPage.propTypes karena tidak ada props lagi
 export default DashboardPage;
