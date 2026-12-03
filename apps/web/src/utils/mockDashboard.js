@@ -50,10 +50,22 @@ const WEEK_OFFLINE = [0.5, 0.6, 0.5, 0.7].map((v) => v * 1e6);
 // Skala per periode (data contoh saja)
 const SCALE = { all: 1, year: 1, quarter: 0.3, month: 0.1 };
 
+// Bagi omzet online ke tiap marketplace sesuai porsinya (data contoh saja)
+const ONLINE_CHANNELS = BASE.channels.filter((c) => c.key !== 'offline');
+const ONLINE_TOTAL = ONLINE_CHANNELS.reduce((sum, c) => sum + c.revenue, 0);
+
+function point(label, online, offline) {
+  const row = { label, online, offline };
+  ONLINE_CHANNELS.forEach((c) => {
+    row[c.key] = Math.round((online * c.revenue) / ONLINE_TOTAL);
+  });
+  return row;
+}
+
 function trendFor(period) {
-  if (period === 'month') return WEEKS.map((label, i) => ({ label, online: WEEK_ONLINE[i], offline: WEEK_OFFLINE[i] }));
+  if (period === 'month') return WEEKS.map((label, i) => point(label, WEEK_ONLINE[i], WEEK_OFFLINE[i]));
   const from = period === 'quarter' ? 9 : 0;
-  return MONTHS.slice(from).map((label, i) => ({ label, online: ONLINE[from + i], offline: OFFLINE[from + i] }));
+  return MONTHS.slice(from).map((label, i) => point(label, ONLINE[from + i], OFFLINE[from + i]));
 }
 
 export function buildMockDashboard(period = 'all') {
