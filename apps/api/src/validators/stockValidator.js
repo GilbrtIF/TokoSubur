@@ -1,3 +1,4 @@
+
 const { InvariantError } = require('../exceptions');
 
 const DEFAULT_LIMIT = 50;
@@ -16,7 +17,9 @@ const ALLOWED_STATUS_FILTERS = [
   'kritis',
   'selisih_opname',
 ];
+
 const ALLOWED_OPNAME_LEVELS = ['sku', 'induk'];
+
 const ALLOWED_ALASAN_SELISIH = [
   'Lengkap',
   'Rusak',
@@ -58,6 +61,7 @@ const parseIsSellable = (raw) => {
   ensureSingleString(raw, 'isSellable');
 
   const normalized = raw.trim().toLowerCase();
+
   if (normalized === '') {
     return null;
   }
@@ -81,6 +85,7 @@ const parseStatusFilter = (raw) => {
   ensureSingleString(raw, 'status');
 
   const normalized = raw.trim().toLowerCase();
+
   if (normalized === '') {
     return 'all';
   }
@@ -106,11 +111,13 @@ const parseIntegerInRange = (
   ensureSingleString(raw, fieldName);
 
   const trimmed = raw.trim();
+
   if (!/^\d+$/.test(trimmed)) {
     throw new InvariantError(errorMessage);
   }
 
   const parsed = Number(trimmed);
+
   if (
     !Number.isSafeInteger(parsed) ||
     parsed < min ||
@@ -128,6 +135,7 @@ const parsePositiveNumber = (raw, fieldName) => {
   }
 
   const parsed = Number(raw);
+
   if (!Number.isFinite(parsed) || parsed <= 0) {
     throw new InvariantError(`${fieldName} harus berupa angka lebih dari 0`);
   }
@@ -141,6 +149,7 @@ const parseNonNegativeNumber = (raw, fieldName) => {
   }
 
   const parsed = Number(raw);
+
   if (!Number.isFinite(parsed) || parsed < 0) {
     throw new InvariantError(`${fieldName} harus berupa angka minimal 0`);
   }
@@ -156,6 +165,7 @@ const parseSearch = (raw) => {
   ensureSingleString(raw, 'search');
 
   const trimmed = raw.trim();
+
   if (trimmed === '') {
     return null;
   }
@@ -171,6 +181,7 @@ const validateSkuParam = (rawSku, fieldName = 'sku') => {
   ensureSingleString(rawSku, fieldName);
 
   const trimmed = rawSku.trim();
+
   if (trimmed === '' || trimmed.length > MAX_SKU_LENGTH) {
     throw new InvariantError(
       `${fieldName} wajib diisi dan maksimal ${MAX_SKU_LENGTH} karakter`
@@ -186,6 +197,7 @@ const parseDateString = (raw, fieldName = 'tanggal') => {
   }
 
   ensureSingleString(raw, fieldName);
+
   const trimmed = raw.trim();
 
   if (!DATE_PATTERN.test(trimmed)) {
@@ -193,6 +205,7 @@ const parseDateString = (raw, fieldName = 'tanggal') => {
   }
 
   const parsedDate = new Date(`${trimmed}T00:00:00Z`);
+
   if (
     Number.isNaN(parsedDate.getTime()) ||
     parsedDate.toISOString().slice(0, 10) !== trimmed
@@ -209,6 +222,7 @@ const parseOptionalText = (raw, fieldName, maxLength) => {
   }
 
   ensureSingleString(raw, fieldName);
+
   const trimmed = raw.trim();
 
   if (trimmed === '') {
@@ -222,16 +236,22 @@ const parseOptionalText = (raw, fieldName, maxLength) => {
   return trimmed;
 };
 
+// ============================================================
+// STOCK QUERY VALIDATION
+// ============================================================
+
 const validateStockQuery = (query = {}) => {
   const isSellable = parseIsSellable(query.isSellable);
   const status = parseStatusFilter(query.status);
   const search = parseSearch(query.search);
+
   const limit = parseIntegerInRange(query.limit, 'limit', {
     defaultValue: DEFAULT_LIMIT,
     min: 1,
     max: MAX_LIMIT,
     errorMessage: `limit harus bilangan bulat antara 1 dan ${MAX_LIMIT}`,
   });
+
   const offset = parseIntegerInRange(query.offset, 'offset', {
     defaultValue: DEFAULT_OFFSET,
     min: 0,
@@ -249,12 +269,14 @@ const validateStockQuery = (query = {}) => {
 
 const validateStockMovementsRequest = (params = {}, query = {}) => {
   const sku = validateSkuParam(params.sku);
+
   const limit = parseIntegerInRange(query.limit, 'limit', {
     defaultValue: DEFAULT_LIMIT,
     min: 1,
     max: MAX_LIMIT,
     errorMessage: `limit harus bilangan bulat antara 1 dan ${MAX_LIMIT}`,
   });
+
   const offset = parseIntegerInRange(query.offset, 'offset', {
     defaultValue: DEFAULT_OFFSET,
     min: 0,
@@ -267,6 +289,10 @@ const validateStockMovementsRequest = (params = {}, query = {}) => {
     offset,
   };
 };
+
+// ============================================================
+// STOCK MOVEMENTS VALIDATION
+// ============================================================
 
 const validateBatchMovementsPayload = (body = {}) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -289,6 +315,7 @@ const validateBatchMovementsPayload = (body = {}) => {
 
   const items = body.items.map((rawItem, index) => {
     const label = `items[${index}]`;
+
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
       throw new InvariantError(`${label} harus berupa objek`);
     }
@@ -301,6 +328,7 @@ const validateBatchMovementsPayload = (body = {}) => {
 
     const normalizedJenis =
       MOVEMENT_TYPE_ALIASES[rawItem.jenis.trim().toLowerCase()];
+
     if (!normalizedJenis) {
       throw new InvariantError(
         `${label}.jenis tidak valid. Gunakan: restok, retur, rusak, repack, atau rakit`
@@ -312,7 +340,12 @@ const validateBatchMovementsPayload = (body = {}) => {
       `${label}.catatan`,
       MAX_NOTE_LENGTH
     );
-    const ref = parseOptionalText(rawItem.ref, `${label}.ref`, MAX_REF_LENGTH);
+
+    const ref = parseOptionalText(
+      rawItem.ref,
+      `${label}.ref`,
+      MAX_REF_LENGTH
+    );
 
     if (normalizedJenis === 'SPLIT') {
       if (
@@ -321,6 +354,7 @@ const validateBatchMovementsPayload = (body = {}) => {
       ) {
         const repackItems = rawItem.repackItems.map((sub, subIdx) => {
           const subLabel = `${label}.repackItems[${subIdx}]`;
+
           if (!sub || typeof sub !== 'object' || Array.isArray(sub)) {
             throw new InvariantError(`${subLabel} harus berupa objek`);
           }
@@ -348,6 +382,7 @@ const validateBatchMovementsPayload = (body = {}) => {
       }
 
       const qty = parsePositiveNumber(rawItem.qty, `${label}.qty`);
+
       return {
         sku,
         jenis: normalizedJenis,
@@ -359,6 +394,7 @@ const validateBatchMovementsPayload = (body = {}) => {
     }
 
     const qty = parsePositiveNumber(rawItem.qty, `${label}.qty`);
+
     return {
       sku,
       jenis: normalizedJenis,
@@ -375,15 +411,23 @@ const validateBatchMovementsPayload = (body = {}) => {
   };
 };
 
+// ============================================================
+// STOCK OPNAME VALIDATION
+// ============================================================
+
 const validateOpnameSheetQuery = (query = {}) => {
   let level = 'sku';
+
   if (query.level !== undefined) {
     ensureSingleString(query.level, 'level');
+
     const normalized = query.level.trim().toLowerCase();
+
     if (normalized !== '') {
       if (!ALLOWED_OPNAME_LEVELS.includes(normalized)) {
         throw new InvariantError('level harus bernilai sku atau induk');
       }
+
       level = normalized;
     }
   }
@@ -399,16 +443,19 @@ const validateOpnameSheetQuery = (query = {}) => {
 const validateOpnameHistoryQuery = (query = {}) => {
   const sku =
     query.sku !== undefined ? validateSkuParam(query.sku, 'sku') : null;
+
   const tanggal =
     query.tanggal !== undefined
       ? parseDateString(query.tanggal, 'tanggal')
       : null;
+
   const limit = parseIntegerInRange(query.limit, 'limit', {
     defaultValue: DEFAULT_LIMIT,
     min: 1,
     max: MAX_LIMIT,
     errorMessage: `limit harus bilangan bulat antara 1 dan ${MAX_LIMIT}`,
   });
+
   const offset = parseIntegerInRange(query.offset, 'offset', {
     defaultValue: DEFAULT_OFFSET,
     min: 0,
@@ -431,12 +478,16 @@ const validateOpnamePayload = (body = {}) => {
   const tanggal = parseDateString(body.tanggal, 'tanggal');
 
   let level = 'sku';
+
   if (body.level !== undefined) {
     ensureSingleString(body.level, 'level');
+
     const normalized = body.level.trim().toLowerCase();
+
     if (!ALLOWED_OPNAME_LEVELS.includes(normalized)) {
       throw new InvariantError('level harus bernilai sku atau induk');
     }
+
     level = normalized;
   }
 
@@ -451,16 +502,20 @@ const validateOpnamePayload = (body = {}) => {
   }
 
   const seenSkus = new Set();
+
   const items = body.items.map((rawItem, index) => {
     const label = `items[${index}]`;
+
     if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
       throw new InvariantError(`${label} harus berupa objek`);
     }
 
     const sku = validateSkuParam(rawItem.sku, `${label}.sku`);
+
     if (seenSkus.has(sku)) {
       throw new InvariantError(`Duplikat SKU ${sku} pada daftar opname`);
     }
+
     seenSkus.add(sku);
 
     const stokFisik = parseNonNegativeNumber(
@@ -469,15 +524,22 @@ const validateOpnamePayload = (body = {}) => {
     );
 
     let alasanSelisih = null;
-    if (rawItem.alasanSelisih !== undefined && rawItem.alasanSelisih !== null) {
+
+    if (
+      rawItem.alasanSelisih !== undefined &&
+      rawItem.alasanSelisih !== null
+    ) {
       ensureSingleString(rawItem.alasanSelisih, `${label}.alasanSelisih`);
+
       const trimmedAlasan = rawItem.alasanSelisih.trim();
+
       if (trimmedAlasan !== '') {
         if (!ALLOWED_ALASAN_SELISIH.includes(trimmedAlasan)) {
           throw new InvariantError(
             `${label}.alasanSelisih harus salah satu dari: ${ALLOWED_ALASAN_SELISIH.join(', ')}`
           );
         }
+
         alasanSelisih = trimmedAlasan;
       }
     }
@@ -503,6 +565,10 @@ const validateOpnamePayload = (body = {}) => {
   };
 };
 
+// ============================================================
+// STOCK IMPORT VALIDATION
+// ============================================================
+
 const IMPORT_MOVEMENT_ALIASES = {
   restok: 'RESTOCK_IN',
   restock_in: 'RESTOCK_IN',
@@ -514,24 +580,86 @@ const IMPORT_MOVEMENT_ALIASES = {
   adjustment: 'ADJUSTMENT',
 };
 
+/**
+ * Memvalidasi payload commit dari browser.
+ *
+ * Browser hanya diperbolehkan mengirim previewId.
+ * Data validRows, duplicateRows, dan rejectedRows harus
+ * diambil dari preview yang tersimpan di PostgreSQL.
+ */
 const validateStockImportCommitPayload = (body = {}) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new InvariantError('Payload harus berupa objek JSON');
   }
 
+  const keys = Object.keys(body);
+
+  if (keys.length !== 1 || keys[0] !== 'previewId') {
+    throw new InvariantError(
+      'Payload commit hanya boleh berisi previewId'
+    );
+  }
+
+  const previewId =
+    typeof body.previewId === 'string'
+      ? body.previewId.trim()
+      : '';
+
+  const uuidV4Pattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  if (!uuidV4Pattern.test(previewId)) {
+    throw new InvariantError('previewId harus berupa UUID yang valid');
+  }
+
+  return {
+    previewId,
+  };
+};
+
+/**
+ * Memvalidasi data preview yang diambil dari PostgreSQL.
+ *
+ * Fungsi ini bukan untuk memvalidasi request browser.
+ * Data sumbernya adalah preview_data JSONB yang tersimpan
+ * melalui stockRepository.saveStockImportPreview().
+ */
+const validateStockImportPreviewData = (body = {}) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new InvariantError('Data preview import harus berupa objek JSON');
+  }
+
   const fileName = parseOptionalText(body.fileName, 'fileName', 200);
+
   if (!fileName) {
     throw new InvariantError('fileName wajib diisi');
   }
 
-  const validRows = Array.isArray(body.validRows) ? body.validRows : [];
+  const validRows = Array.isArray(body.validRows)
+    ? body.validRows
+    : [];
+
   const rejectedRows = Array.isArray(body.rejectedRows)
     ? body.rejectedRows
     : [];
-  const duplicateCount =
-    body.duplicateCount !== undefined && body.duplicateCount !== null
-      ? Number(body.duplicateCount)
-      : 0;
+
+  // Preview terbaru menyimpan duplicateCount di dalam summary.
+  // Fallback ke duplicateCount langsung untuk kompatibilitas data lama.
+  let rawDuplicateCount = 0;
+
+  if (
+    body.duplicateCount !== undefined &&
+    body.duplicateCount !== null
+  ) {
+    rawDuplicateCount = body.duplicateCount;
+  } else if (
+    body.summary &&
+    body.summary.duplicateCount !== undefined
+  ) {
+    rawDuplicateCount = body.summary.duplicateCount;
+  }
+
+  const duplicateCount = Number(rawDuplicateCount);
 
   if (!Number.isInteger(duplicateCount) || duplicateCount < 0) {
     throw new InvariantError('duplicateCount harus bilangan bulat minimal 0');
@@ -547,8 +675,17 @@ const validateStockImportCommitPayload = (body = {}) => {
 
   const sanitizedValidRows = validRows.map((raw, index) => {
     const label = `validRows[${index}]`;
+
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new InvariantError(`${label} harus berupa objek`);
+    }
+
+    if (
+      raw.tanggal === undefined ||
+      raw.tanggal === null ||
+      raw.tanggal === ''
+    ) {
+      throw new InvariantError(`${label}.tanggal wajib diisi`);
     }
 
     const tanggal = parseDateString(raw.tanggal, `${label}.tanggal`);
@@ -560,11 +697,15 @@ const validateStockImportCommitPayload = (body = {}) => {
 
     const normalizedJenis =
       IMPORT_MOVEMENT_ALIASES[raw.jenis.trim().toLowerCase()];
+
     if (!normalizedJenis) {
-      throw new InvariantError(`${label}.jenis tidak valid untuk import stok`);
+      throw new InvariantError(
+        `${label}.jenis tidak valid untuk import stok`
+      );
     }
 
     const qty = Number(raw.qty);
+
     if (!Number.isFinite(qty) || qty === 0) {
       throw new InvariantError(`${label}.qty tidak valid`);
     }
@@ -576,7 +717,8 @@ const validateStockImportCommitPayload = (body = {}) => {
     }
 
     if (
-      (normalizedJenis === 'RESTOCK_IN' || normalizedJenis === 'RETURN_IN') &&
+      (normalizedJenis === 'RESTOCK_IN' ||
+        normalizedJenis === 'RETURN_IN') &&
       qty <= 0
     ) {
       throw new InvariantError(
@@ -589,6 +731,7 @@ const validateStockImportCommitPayload = (body = {}) => {
       `${label}.catatan`,
       MAX_NOTE_LENGTH
     );
+
     const rowNumber =
       raw.rowNumber !== undefined && raw.rowNumber !== null
         ? Number(raw.rowNumber)
@@ -596,7 +739,9 @@ const validateStockImportCommitPayload = (body = {}) => {
 
     return {
       rowNumber:
-        Number.isInteger(rowNumber) && rowNumber > 0 ? rowNumber : index + 2,
+        Number.isInteger(rowNumber) && rowNumber > 0
+          ? rowNumber
+          : index + 2,
       tanggal,
       sku,
       jenis: normalizedJenis,
@@ -607,6 +752,7 @@ const validateStockImportCommitPayload = (body = {}) => {
 
   const sanitizedRejectedRows = rejectedRows.map((raw, index) => {
     const label = `rejectedRows[${index}]`;
+
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new InvariantError(`${label} harus berupa objek`);
     }
@@ -615,15 +761,19 @@ const validateStockImportCommitPayload = (body = {}) => {
       raw.rowNumber !== undefined && raw.rowNumber !== null
         ? Number(raw.rowNumber)
         : index + 2;
+
     const rawText =
       parseOptionalText(raw.rawText, `${label}.rawText`, 500) || '-';
+
     const reason =
       parseOptionalText(raw.reason, `${label}.reason`, 300) ||
       'Baris tidak valid';
 
     return {
       rowNumber:
-        Number.isInteger(rowNumber) && rowNumber > 0 ? rowNumber : index + 2,
+        Number.isInteger(rowNumber) && rowNumber > 0
+          ? rowNumber
+          : index + 2,
       rawText,
       reason,
     };
@@ -637,6 +787,10 @@ const validateStockImportCommitPayload = (body = {}) => {
   };
 };
 
+// ============================================================
+// MODULE EXPORTS
+// ============================================================
+
 module.exports = {
   validateStockQuery,
   validateStockMovementsRequest,
@@ -646,4 +800,5 @@ module.exports = {
   validateOpnameHistoryQuery,
   validateOpnamePayload,
   validateStockImportCommitPayload,
+  validateStockImportPreviewData,
 };

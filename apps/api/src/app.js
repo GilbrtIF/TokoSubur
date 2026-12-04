@@ -12,6 +12,7 @@ const settingsRoutes = require('./routes/settingsRoutes');
 const dataQualityRoutes = require('./routes/dataQualityRoutes');
 const forecastRoutes = require('./routes/forecastRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const dataProcessingRoutes = require('./routes/dataProcessingRoutes');
 const { authGuard } = require('./middleware/authMiddleware');
 const errorHandler = require('./middleware/errorHandler');
 const { notFoundHandler } = require('./middleware/errorHandler');
@@ -40,6 +41,7 @@ app.use('/api', dataQualityRoutes);
 app.use('/api/settings', authGuard, settingsRoutes);
 app.use('/api/forecasts', forecastRoutes);
 app.use('/api/ai', authGuard, aiRoutes);
+app.use('/api/data-processing', authGuard, dataProcessingRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

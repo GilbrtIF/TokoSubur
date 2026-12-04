@@ -75,16 +75,25 @@ export async function previewStockFile(file) {
   return mapPreview(response.data.data);
 }
 
-export async function saveStockImport({ file, preview }) {
-  const { raw } = preview;
+
+export async function saveStockImport({ preview }) {
+  // Backend menggunakan previewId yang tersimpan di PostgreSQL.
+  // Browser tidak boleh mengirim ulang detail baris hasil preview.
+  const previewId = preview?.raw?.previewId;
+
+  if (typeof previewId !== 'string' || !previewId.trim()) {
+    throw new Error(
+      'ID preview tidak ditemukan. Silakan unggah ulang berkas.',
+    );
+  }
+
   const response = await api.post('/stocks/import/commit', {
-    fileName: raw.fileName || file.name,
-    validRows: raw.validRows,
-    rejectedRows: raw.rejectedRows,
-    duplicateCount: raw.duplicateRows.length,
+    previewId: previewId.trim(),
   });
+
   return response.data;
 }
+
 
 export async function saveManualStock({ date, items }) {
   const response = await api.post('/stocks/movements/batch', {

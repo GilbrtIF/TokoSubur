@@ -9,6 +9,8 @@ import TransactionsPage from './pages/TransactionsPage';
 /*import SalesAnalyticsPage from './pages/SalesAnalyticsPage';*/
 /*import AIAgentsPage from './pages/AIAgentsPage';*/
 import SettingsPage from './pages/SettingsPage';
+import DataProcessingPage from './pages/DataProcessingPage';
+import ComingSoonPage from './pages/ComingSoonPage';
 
 function AppSubur() {
   const { isAuthenticated } = useAuth();
@@ -22,6 +24,27 @@ function AppSubur() {
           isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />
         }
       />
+      <Route path="data-processing" element={<DataProcessingPage />} />
+
+    <Route
+      path="analytics"
+      element={
+        <ComingSoonPage
+          title="Sales Analytics"
+          description="Halaman analitik penjualan sedang dikembangkan."
+        />
+      }
+    />
+
+    <Route
+      path="ai-agents"
+      element={
+        <ComingSoonPage
+          title="AI Agents"
+          description="Halaman AI Agents sedang dikembangkan untuk mendukung analisis dan otomatisasi operasional toko."
+        />
+      }
+    />
 
       {/* Route Utama (Dengan Sidebar / MainLayout) */}
       {isAuthenticated && (

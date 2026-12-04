@@ -11,7 +11,9 @@
     "migrate": "node -r dotenv/config node_modules/node-pg-migrate/bin/node-pg-migrate.js --database-url-var MIGRATION_DATABASE_URL",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test": "node --test",
+    "test:integration:stock-import": "node --test tests/integration/stockImport.integration.js"
   },
   "keywords": [],
   "author": "",
