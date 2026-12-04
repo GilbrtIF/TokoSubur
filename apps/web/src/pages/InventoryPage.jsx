@@ -32,10 +32,17 @@ function InventoryPage() {
   } = useInventory();
 
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
+  const [stockModalTab, setStockModalTab] = useState('import');
   const [isOpnameOpen, setIsOpnameOpen] = useState(false);
   const [toastConfig, setToastConfig] = useState({ isOpen: false, message: '' });
 
-  const handleOpenStock = () => {
+  const handleOpenImport = () => {
+    setStockModalTab('import');
+    setIsStockModalOpen(true);
+  };
+
+  const handleOpenManual = () => {
+    setStockModalTab('manual');
     setIsStockModalOpen(true);
   };
 
@@ -74,7 +81,8 @@ function InventoryPage() {
     <div className="w-full">
     <InventoryHeader
       lastUpdatedDate={summary.lastUpdatedDate}
-      onStockClick={handleOpenStock}
+      onImportClick={handleOpenImport}
+      onManualStockClick={handleOpenManual}
       onOpnameClick={() => setIsOpnameOpen(true)}
     />
 
@@ -139,8 +147,9 @@ function InventoryPage() {
       )}
 
       <ManualStockModal
+        key={stockModalTab}
         isOpen={isStockModalOpen}
-        initialTab="import"
+        initialTab={stockModalTab}
         products={catalogProducts}
         onClose={() => setIsStockModalOpen(false)}
         onSuccess={handleStockSuccess}
