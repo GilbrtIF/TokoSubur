@@ -1,54 +1,79 @@
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { History, ClipboardList, Upload, PackagePlus } from 'lucide-react';
+import { History, ClipboardList, PackagePlus, Upload } from 'lucide-react';
 
-function InventoryHeader({ onImportClick, onManualStockClick, onOpnameClick }) {
+const formatLastUpdatedDate = (value) => {
+  if (!value) return 'Belum tersedia';
+
+  const datePart = String(value).slice(0, 10);
+  const date = new Date(`${datePart}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return 'Belum tersedia';
+
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+};
+
+function InventoryHeader({
+  lastUpdatedDate,
+  onImportClick,
+  onManualStockClick,
+  onOpnameClick,
+}) {
+  const buttonClass =
+    'flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm';
+
   return (
     <div className="mb-6">
-      {/* Breadcrumb */}
-      <div className="text-sm text-gray-500 mb-4 flex items-center gap-2">
+      <div className="mb-4 flex items-center gap-2 text-sm text-gray-500">
         <span>Workspace</span>
         <span>/</span>
-        <span className="text-gray-900 font-medium">Inventory</span>
+        <span className="font-medium text-gray-900">Inventory</span>
       </div>
 
-      {/* Action Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="bg-[#F4F9E8] text-[#6B8E23] px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 w-max">
-          <span className="w-2 h-2 rounded-full bg-[#6B8E23]"></span>
-          Last updated: Today 09:42 AM
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+        <div className="flex w-max items-center gap-2 rounded-full bg-[#F4F9E8] px-3 py-1.5 text-xs font-medium text-[#6B8E23]">
+          <span className="h-2 w-2 rounded-full bg-[#6B8E23]" />
+          Last updated: {formatLastUpdatedDate(lastUpdatedDate)}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">
           <Link
             to="/inventory/history"
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+            className={`${buttonClass} border-gray-200 bg-white text-gray-700 hover:bg-gray-50`}
           >
-            <History size={16} /> Riwayat Stok
+            <History size={15} className="shrink-0" />
+            Riwayat Stok
           </Link>
 
           <button
             type="button"
             onClick={onOpnameClick}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50"
+            className={`${buttonClass} border-gray-200 bg-white text-gray-700 hover:bg-gray-50`}
           >
-            <ClipboardList size={16} /> Stok Opname
+            <ClipboardList size={15} className="shrink-0" />
+            Stok Opname
           </button>
 
           <button
             type="button"
             onClick={onManualStockClick}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-200 rounded-lg hover:bg-gray-50"
+            className={`${buttonClass} border-gray-200 bg-white text-gray-700 hover:bg-gray-50`}
           >
-            <PackagePlus size={16} /> Catat Stok Manual
+            <PackagePlus size={15} className="shrink-0" />
+            Catat Stok Manual
           </button>
 
           <button
             type="button"
             onClick={onImportClick}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-black bg-[#C6F25E] rounded-lg hover:bg-[#b5e04c]"
+            className={`${buttonClass} border-[#C6F25E] bg-[#C6F25E] font-semibold text-black hover:bg-[#b5e04c]`}
           >
-            <Upload size={16} /> Import Stok
+            <Upload size={15} className="shrink-0" />
+            Import Stok
           </button>
         </div>
       </div>
@@ -57,6 +82,7 @@ function InventoryHeader({ onImportClick, onManualStockClick, onOpnameClick }) {
 }
 
 InventoryHeader.propTypes = {
+  lastUpdatedDate: PropTypes.string,
   onImportClick: PropTypes.func,
   onManualStockClick: PropTypes.func,
   onOpnameClick: PropTypes.func,

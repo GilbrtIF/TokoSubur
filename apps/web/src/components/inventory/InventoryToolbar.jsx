@@ -1,8 +1,14 @@
+
 import { Search } from 'lucide-react';
-import useInput from '../../hooks/useInput'; // Import hook buatan Anda
+import useInput from '../../hooks/useInput';
 import PropTypes from 'prop-types';
 
-function InventoryToolbar({ searchQuery, onSearchChange, activeFilter, onFilterChange }) {
+function InventoryToolbar({
+  searchQuery,
+  onSearchChange,
+  activeFilter,
+  onFilterChange,
+}) {
   const [localSearch, onLocalSearchChange] = useInput(searchQuery);
 
   const handleSearch = (e) => {
@@ -10,39 +16,45 @@ function InventoryToolbar({ searchQuery, onSearchChange, activeFilter, onFilterC
     onSearchChange(e.target.value);
   };
 
-  const filters = ['All', 'Aman', 'Waspada', 'Kritis', 'Selisih'];
+  const filters = ['All', 'Aman', 'Waspada', 'Kritis', 'Selisih Opname'];
 
   return (
-    <div className="bg-white p-2 rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgb(0,0,0,0.02)] flex flex-col md:flex-row items-center gap-2 mb-4 md:mb-6">
-      
-      {/* Search Input (Full width di mobile) */}
-      <div className="relative w-full md:w-96 flex-shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-        <input 
-          type="text" 
-          placeholder="Search SKUs / Product Name" 
+    <div className="mb-6 flex min-w-0 flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-[0_2px_10px_rgb(0,0,0,0.02)] md:flex-row md:items-center md:justify-between">
+
+      {/* Search Bar */}
+      <div className="relative w-full min-w-0 md:w-1/2">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+          size={18}
+        />
+
+        <input
+          type="text"
+          placeholder="Cari SKU atau nama produk..."
           value={localSearch}
           onChange={handleSearch}
-          className="w-full bg-[#FAF9F6] text-sm text-gray-700 rounded-xl pl-10 pr-4 py-2.5 outline-none focus:ring-2 focus:ring-[#C6F25E]"
+          className="h-11 w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-11 pr-4 text-sm text-gray-700 outline-none transition-all placeholder:text-gray-400 focus:border-[#A3CC45] focus:bg-white focus:ring-2 focus:ring-[#A3CC45]/20"
         />
       </div>
 
-      {/* Filter Tabs (Bisa di-scroll di mobile) */}
-      <div className="flex items-center gap-1 w-full overflow-x-auto pb-1 md:pb-0 scrollbar-hide">
+      {/* Filter Tabs */}
+      <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto pb-1 scrollbar-hide md:w-auto md:flex-1 md:justify-end md:overflow-visible md:pb-0">
         {filters.map((filter) => (
-          <button 
+          <button
             key={filter}
+            type="button"
             onClick={() => onFilterChange(filter)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-              activeFilter === filter 
-                ? 'bg-gray-900 text-white' 
-                : 'text-gray-600 hover:bg-gray-100'
+            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+              activeFilter === filter
+                ? 'bg-black text-white'
+                : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
             }`}
           >
             {filter}
           </button>
         ))}
       </div>
+
     </div>
   );
 }

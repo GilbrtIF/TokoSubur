@@ -1,7 +1,8 @@
+import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
 function SidebarProfile() {
-  const { user } = useAuth(); 
+  const { user, logout } = useAuth();
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   return (
@@ -18,6 +19,14 @@ function SidebarProfile() {
         <svg className="w-5 h-5 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
           <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
         </svg>
+      </button>
+
+      <button
+        type="button"
+        onClick={logout}
+        className="mt-1 flex w-full items-center gap-3 rounded-xl p-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600"
+      >
+        <LogOut size={18} /> Keluar
       </button>
     </div>
   );

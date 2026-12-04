@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { Calendar, ChevronDown, Download } from 'lucide-react';
-import { ACTIVITY_TYPES } from '../../utils/mockHistory';
+import { ACTIVITY_TYPES } from '../../utils/historyUtils';
 
 const dateClass = 'min-w-0 flex-1 bg-transparent text-sm text-gray-700 outline-none';
 

@@ -1,4 +1,6 @@
 const db = require('../config/db');
+const NotFoundError = require('../exceptions/notFoundError');
+const ClientError = require('../exceptions/clientError');
 
 const getClient = () =>
   typeof db.connect === 'function' ? db.connect() : db.pool.connect();
@@ -624,7 +626,7 @@ const saveOpnameSession = async ({ tanggal, entries }) => {
   }
 };
 
-const findProductAliasesByTexts = async (texts) => {
+const findProductAliasesByTexts = async (texts, executor = db) => {
   if (!texts || texts.length === 0) {
     return [];
   }
@@ -639,15 +641,14 @@ const findProductAliasesByTexts = async (texts) => {
       AND LOWER(TRIM(teks)) = ANY($1::text[])
   `;
 
-  const { rows } = await db.query(query, [texts]);
+  const { rows } = await executor.query(query, [texts]);
   return rows;
 };
 
-const findExistingStockMovementsForDedup = async ({
-  minDate,
-  maxDate,
-  skus,
-}) => {
+const findExistingStockMovementsForDedup = async (
+  { minDate, maxDate, skus },
+  executor = db
+) => {
   if (!skus || skus.length === 0 || !minDate || !maxDate) {
     return [];
   }
@@ -666,8 +667,44 @@ const findExistingStockMovementsForDedup = async ({
       AND sku = ANY($3::varchar[])
   `;
 
-  const { rows } = await db.query(query, [minDate, maxDate, skus]);
+  const { rows } = await executor.query(query, [
+    minDate,
+    maxDate,
+    skus,
+  ]);
+
   return rows;
+};
+
+
+
+const lockStockImportMovements = async (rows, executor = db) => {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return;
+  }
+
+  const lockKeys = [
+    ...new Set(
+      rows.map((row) =>
+        JSON.stringify([row.tanggal, row.sku])
+      )
+    ),
+  ].sort();
+
+  await executor.query(
+    `
+      WITH lock_keys AS MATERIALIZED (
+        SELECT DISTINCT lock_key
+        FROM unnest($1::text[]) AS item(lock_key)
+        ORDER BY lock_key
+      )
+      SELECT pg_advisory_xact_lock(
+        hashtextextended(lock_key, 0)
+      )
+      FROM lock_keys
+    `,
+    [lockKeys]
+  );
 };
 
 const IMPORT_JENIS_STOK = 'stok';
@@ -698,106 +735,142 @@ const resolveBatchStatus = ({
   return 'berhasil';
 };
 
-const commitStockImportBatch = async ({
-  fileName,
-  totalRows,
-  validRows,
-  duplicateCount,
-  rejectedRows,
-  importedBy,
-}) => {
+
+const insertStockImportBatch = async (
+  {
+    fileName,
+    totalRows,
+    validRows,
+    duplicateCount,
+    rejectedRows,
+    importedBy,
+  },
+  executor
+) => {
+  if (!executor || typeof executor.query !== 'function') {
+    throw new TypeError('Executor database wajib menyediakan query()');
+  }
+
+  const berkas = clip(fileName, MAX_BERKAS_LENGTH);
+
+  const status = resolveBatchStatus({
+    insertedCount: validRows.length,
+    duplicateCount,
+    rejectedCount: rejectedRows.length,
+  });
+
+  const { rows: batchRows } = await executor.query(
+    `
+      INSERT INTO import_batches (
+        jenis_impor, nama_berkas, baris_total, baris_baru,
+        baris_duplikat, baris_ditolak, status, diimpor_oleh, diimpor_pada
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+      RETURNING *
+    `,
+    [
+      IMPORT_JENIS_STOK,
+      berkas,
+      totalRows,
+      validRows.length,
+      duplicateCount,
+      rejectedRows.length,
+      status,
+      importedBy || null,
+    ]
+  );
+
+  const batch = batchRows[0];
+  const batchId = batch.batch_id;
+
+  let insertedMovements = [];
+
+  if (validRows.length > 0) {
+    const moveValues = [];
+
+    const movePlaceholders = validRows.map((row, index) => {
+      const base = index * 7;
+
+      moveValues.push(
+        row.tanggal,
+        row.sku,
+        row.jenis,
+        row.qty,
+        `IMPORT-${batchId}-${row.rowNumber}`,
+        clip(row.catatan || `Import Berkas (${berkas})`, MAX_SUMBER_LENGTH),
+        batchId
+      );
+
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
+    });
+
+    const { rows: moveRows } = await executor.query(
+      `
+        INSERT INTO stock_movements (
+          tanggal, sku, jenis, qty, ref, sumber, batch_id
+        )
+        VALUES ${movePlaceholders.join(', ')}
+        RETURNING
+          movement_id, tanggal, sku, jenis, qty, ref, sumber, batch_id
+      `,
+      moveValues
+    );
+
+    insertedMovements = moveRows;
+  }
+
+  if (rejectedRows.length > 0) {
+    const rejectValues = [];
+
+    const rejectPlaceholders = rejectedRows.map((row, index) => {
+      const base = index * 7;
+
+      rejectValues.push(
+        'IMPORT_STOK',
+        berkas,
+        row.rowNumber,
+        clip(row.rawText, MAX_TEKS_DITOLAK_LENGTH),
+        clip(row.reason, MAX_ALASAN_DITOLAK_LENGTH),
+        'VALIDASI_IMPORT_STOK',
+        batchId
+      );
+
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
+    });
+
+    await executor.query(
+      `
+        INSERT INTO laporan_ditolak (
+          tahap, berkas, baris_excel, teks, alasan, jenis_alasan, batch_id
+        )
+        VALUES ${rejectPlaceholders.join(', ')}
+      `,
+      rejectValues
+    );
+  }
+
+  return {
+    batch,
+    insertedMovements,
+  };
+};
+
+/**
+ * Menyimpan batch import menggunakan transaksi mandiri.
+ *
+ * Fungsi lama tetap dipertahankan untuk pemanggil yang sudah ada.
+ */
+const commitStockImportBatch = async (payload) => {
   const client = await getClient();
+
   try {
     await client.query('BEGIN');
 
-    const berkas = clip(fileName, MAX_BERKAS_LENGTH);
-    const status = resolveBatchStatus({
-      insertedCount: validRows.length,
-      duplicateCount,
-      rejectedCount: rejectedRows.length,
-    });
-
-    const { rows: batchRows } = await client.query(
-      `
-        INSERT INTO import_batches (
-          jenis_impor, nama_berkas, baris_total, baris_baru,
-          baris_duplikat, baris_ditolak, status, diimpor_oleh, diimpor_pada
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
-        RETURNING *
-      `,
-      [
-        IMPORT_JENIS_STOK,
-        berkas,
-        totalRows,
-        validRows.length,
-        duplicateCount,
-        rejectedRows.length,
-        status,
-        importedBy || null,
-      ]
-    );
-    const batch = batchRows[0];
-    const batchId = batch.batch_id;
-
-    let insertedMovements = [];
-    if (validRows.length > 0) {
-      const moveValues = [];
-      const movePlaceholders = validRows.map((row, index) => {
-        const base = index * 7;
-        moveValues.push(
-          row.tanggal,
-          row.sku,
-          row.jenis,
-          row.qty,
-          `IMPORT-${batchId}-${row.rowNumber}`,
-          clip(row.catatan || `Import Berkas (${berkas})`, MAX_SUMBER_LENGTH),
-          batchId
-        );
-        return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
-      });
-
-      const { rows: moveRows } = await client.query(
-        `
-          INSERT INTO stock_movements (tanggal, sku, jenis, qty, ref, sumber, batch_id)
-          VALUES ${movePlaceholders.join(', ')}
-          RETURNING movement_id, tanggal, sku, jenis, qty, ref, sumber, batch_id
-        `,
-        moveValues
-      );
-      insertedMovements = moveRows;
-    }
-
-    if (rejectedRows.length > 0) {
-      const rejectValues = [];
-      const rejectPlaceholders = rejectedRows.map((row, index) => {
-        const base = index * 7;
-        rejectValues.push(
-          'IMPORT_STOK',
-          berkas,
-          row.rowNumber,
-          clip(row.rawText, MAX_TEKS_DITOLAK_LENGTH),
-          clip(row.reason, MAX_ALASAN_DITOLAK_LENGTH),
-          'VALIDASI_IMPORT_STOK',
-          batchId
-        );
-        return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
-      });
-
-      await client.query(
-        `
-          INSERT INTO laporan_ditolak (tahap, berkas, baris_excel, teks, alasan, jenis_alasan, batch_id)
-          VALUES ${rejectPlaceholders.join(', ')}
-        `,
-        rejectValues
-      );
-    }
+    const result = await insertStockImportBatch(payload, client);
 
     await client.query('COMMIT');
-    return {
-      batch,
-      insertedMovements,
-    };
+
+    return result;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -805,6 +878,150 @@ const commitStockImportBatch = async ({
     client.release();
   }
 };
+
+/**
+ * Menyimpan hasil preview import stok.
+ *
+ * Masa berlaku ditentukan oleh database, bukan jam komputer aplikasi.
+ */
+const saveStockImportPreview = async ({
+  previewId,
+  requestedByUserId,
+  requestedByUsername,
+  fileName,
+  previewData,
+  expiresInMinutes = 15,
+}) => {
+  const query = `
+    INSERT INTO stock_import_previews (
+      preview_id,
+      requested_by_user_id,
+      requested_by_username,
+      nama_berkas,
+      preview_data,
+      expires_at
+    )
+    VALUES (
+      $1, $2, $3, $4, $5::jsonb,
+      CURRENT_TIMESTAMP + ($6 * INTERVAL '1 minute')
+    )
+    RETURNING preview_id, expires_at
+  `;
+
+  const { rows } = await db.query(query, [
+    previewId,
+    requestedByUserId,
+    requestedByUsername,
+    clip(fileName, MAX_BERKAS_LENGTH),
+    JSON.stringify(previewData),
+    expiresInMinutes,
+  ]);
+
+  return rows[0];
+};
+
+/**
+ * Menjalankan proses commit dalam transaksi yang mengunci preview.
+ *
+ * Callback menerima:
+ * - preview: data preview yang berasal dari PostgreSQL
+ * - client: koneksi yang sama untuk seluruh query transaksi
+ *
+ * Preview baru ditandai terpakai setelah callback berhasil.
+ */
+const withStockImportPreviewTransaction = async (
+  { previewId, requestedByUserId },
+  callback
+) => {
+  if (typeof callback !== 'function') {
+    throw new TypeError('Callback transaksi wajib berupa fungsi');
+  }
+
+  const client = await getClient();
+  let transactionStarted = false;
+
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const { rows } = await client.query(
+      `
+        SELECT
+          preview_id,
+          requested_by_user_id,
+          requested_by_username,
+          nama_berkas,
+          preview_data,
+          created_at,
+          expires_at,
+          consumed_at,
+          (expires_at <= clock_timestamp()) AS is_expired
+        FROM stock_import_previews
+        WHERE preview_id = $1
+          AND requested_by_user_id = $2
+        FOR UPDATE
+      `,
+      [previewId, requestedByUserId]
+    );
+
+    const preview = rows[0];
+
+    if (!preview) {
+      throw new NotFoundError('Preview import stok tidak ditemukan');
+    }
+
+    if (preview.consumed_at) {
+      throw new ClientError('Preview import stok sudah digunakan', 409);
+    }
+
+    if (preview.is_expired) {
+      throw new ClientError(
+        'Preview import stok sudah kedaluwarsa. Silakan unggah ulang berkas.',
+        410
+      );
+    }
+
+    const result = await callback(preview, client);
+
+    const { rows: consumedRows } = await client.query(
+      `
+        UPDATE stock_import_previews
+        SET consumed_at = clock_timestamp()
+        WHERE preview_id = $1
+          AND requested_by_user_id = $2
+          AND consumed_at IS NULL
+          AND expires_at > clock_timestamp()
+        RETURNING preview_id
+      `,
+      [previewId, requestedByUserId]
+    );
+
+    if (consumedRows.length !== 1) {
+      throw new ClientError(
+        'Preview import stok sudah kedaluwarsa atau tidak dapat digunakan.',
+        410
+      );
+    }
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return result;
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        error.rollbackError = rollbackError;
+      }
+    }
+
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 
 module.exports = {
   findStocks,
@@ -828,4 +1045,8 @@ module.exports = {
   findProductAliasesByTexts,
   findExistingStockMovementsForDedup,
   commitStockImportBatch,
+  insertStockImportBatch,
+  saveStockImportPreview,
+  withStockImportPreviewTransaction,
+  lockStockImportMovements,
 };

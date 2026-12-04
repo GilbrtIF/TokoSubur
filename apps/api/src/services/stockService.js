@@ -1,8 +1,13 @@
 const crypto = require('crypto');
 const stockRepository = require('../repositories/stockRepository');
-const { parseStockImportFile } = require('../utils/stockFileParser');
+const dataProcessingClient = require('../integrations/dataProcessingClient');
 const InvariantError = require('../exceptions/invariantError');
 const NotFoundError = require('../exceptions/notFoundError');
+const AuthenticationError = require('../exceptions/authenticationError');
+
+const {
+  validateStockImportPreviewData,
+} = require('../validators/stockValidator');
 
 const IMPORT_MOVEMENT_ALIASES = {
   restok: 'RESTOCK_IN',
@@ -708,18 +713,21 @@ const noteFromStoredMovement = (movement) => {
  * Memisahkan baris import menjadi baris unik dan duplikat
  * (duplikat di dalam berkas yang sama ataupun sudah tercatat di database).
  */
-const splitDuplicateImportRows = async (rows) => {
+const splitDuplicateImportRows = async (rows, executor) => {
   if (rows.length === 0) {
     return { uniqueRows: [], duplicateRows: [] };
   }
 
   const dates = rows.map((r) => r.tanggal).sort();
   const existingMovements =
-    await stockRepository.findExistingStockMovementsForDedup({
-      minDate: dates[0],
-      maxDate: dates[dates.length - 1],
-      skus: [...new Set(rows.map((r) => r.sku))],
-    });
+    await stockRepository.findExistingStockMovementsForDedup(
+      {
+        minDate: dates[0],
+        maxDate: dates[dates.length - 1],
+        skus: [...new Set(rows.map((r) => r.sku))],
+      },
+      executor
+    );
 
   const dbFingerprints = new Set(
     existingMovements.map((m) =>
@@ -752,33 +760,191 @@ const splitDuplicateImportRows = async (rows) => {
   return { uniqueRows, duplicateRows };
 };
 
-const previewStockImport = async (file) => {
+const persistStockImportPreview = async (previewData, user) => {
+  const userId = Number(user && user.id);
+  const username = String(
+    user && user.username ? user.username : ''
+  ).trim();
+
+  if (
+    !Number.isSafeInteger(userId) ||
+    userId <= 0 ||
+    !username
+  ) {
+    throw new AuthenticationError(
+      'Sesi pengguna tidak valid. Silakan login kembali.'
+    );
+  }
+
+  const previewId = crypto.randomUUID();
+
+  const savedPreview = await stockRepository.saveStockImportPreview({
+    previewId,
+    requestedByUserId: userId,
+    requestedByUsername: username,
+    fileName: previewData.fileName,
+    previewData,
+    expiresInMinutes: 15,
+  });
+
+  return {
+    ...previewData,
+    previewId: savedPreview.preview_id,
+    expiresAt: savedPreview.expires_at,
+  };
+};
+
+
+const previewStockImport = async (file, user) => {
   if (!file) {
     throw new InvariantError('Berkas import stok wajib diunggah');
   }
 
-  const parsed = await parseStockImportFile(file);
-  const rawRows = Array.isArray(parsed) ? parsed : parsed.rows || [];
+  // Tahap 1: Kirim file ke FastAPI untuk parsing dan normalisasi.
+  const processed = await dataProcessingClient.previewStockImport(file);
+
+  const rawRows = Array.isArray(processed.rows) ? processed.rows : [];
   const fileName =
-    (parsed && parsed.fileName) || file.originalname || 'import_stok.csv';
+    processed.fileName || file.originalname || 'import_stok.csv';
 
   if (rawRows.length === 0) {
-    throw new InvariantError('Berkas tidak memiliki baris data untuk diproses');
+    throw new InvariantError(
+      'Berkas tidak memiliki baris data untuk diproses'
+    );
   }
 
+  const candidateRows = [];
+  const rejectedRows = [];
+
+  // Tahap 2: Pisahkan error parsing dari baris yang dapat divalidasi.
+  rawRows.forEach((sourceRow, idx) => {
+    const rowNumber = Number.isInteger(sourceRow.rowNumber)
+      ? sourceRow.rowNumber
+      : idx + 2;
+
+    const values =
+      sourceRow.values && typeof sourceRow.values === 'object'
+        ? sourceRow.values
+        : {};
+
+    const rawValues =
+      sourceRow.rawValues && typeof sourceRow.rawValues === 'object'
+        ? sourceRow.rawValues
+        : {};
+
+    const tanggal = String(
+      values.tanggal === undefined || values.tanggal === null
+        ? ''
+        : values.tanggal
+    ).trim();
+
+    const rawIdentifier = String(
+      values.sku || values.produk || values.namaProduk || ''
+    ).trim();
+
+    const rawJenis = String(values.jenis || '').trim();
+    const rawQty = values.qty;
+
+    const catatan =
+      values.catatan !== undefined && values.catatan !== null
+        ? String(values.catatan).trim()
+        : '';
+
+
+const getRawValue = (key, fallback) => {
+  const value = rawValues[key];
+
+  return value !== undefined && value !== null
+    ? value
+    : fallback;
+};
+
+    const rawText = [
+      getRawValue('tanggal', tanggal),
+      getRawValue('sku', rawIdentifier),
+      getRawValue('jenis', rawJenis),
+      getRawValue('qty', rawQty),
+      getRawValue('catatan', catatan),
+    ]
+      .filter(
+        (value) =>
+          value !== undefined &&
+          value !== null &&
+          String(value).trim() !== ''
+      )
+      .map(String)
+      .join(' | ');
+
+
+    const parsingErrors = Array.isArray(sourceRow.errors)
+      ? sourceRow.errors
+      : [];
+
+    // Baris dengan error FastAPI tidak boleh masuk ke validasi bisnis.
+    if (parsingErrors.length > 0) {
+      const reason = parsingErrors
+        .map((error) => {
+          const field = error.field ? `${error.field}: ` : '';
+          const message =
+            error.message || error.code || 'Data tidak valid';
+
+          return `${field}${message}`;
+        })
+        .join('; ');
+
+      rejectedRows.push({
+        rowNumber,
+        rawText,
+        reason,
+      });
+
+      return;
+    }
+
+    candidateRows.push({
+      rowNumber,
+      tanggal,
+      identifier: rawIdentifier,
+      jenis: rawJenis,
+      qty: rawQty,
+      catatan: catatan || null,
+      rawText,
+    });
+  });
+
+if (candidateRows.length === 0) {
+  return persistStockImportPreview(
+    {
+      fileName,
+      summary: {
+        totalRows: rawRows.length,
+        readyCount: 0,
+        duplicateCount: 0,
+        errorCount: rejectedRows.length,
+      },
+      validRows: [],
+      duplicateRows: [],
+      rejectedRows,
+      headerMapping: processed.headerMapping || {},
+      processingSummary: processed.summary,
+      changeLog: processed.changeLog || [],
+    },
+    user
+  );
+}
+
+  // Tahap 3: Ambil SKU dan nama produk untuk pencarian katalog.
   const upperSkus = [];
   const lowerTexts = [];
 
-  rawRows.forEach((row) => {
-    const rawIdentifier = String(
-      row.sku || row.produk || row.namaProduk || ''
-    ).trim();
-    if (rawIdentifier) {
-      upperSkus.push(rawIdentifier.toUpperCase());
-      lowerTexts.push(rawIdentifier.toLowerCase());
+  candidateRows.forEach((row) => {
+    if (row.identifier) {
+      upperSkus.push(row.identifier.toUpperCase());
+      lowerTexts.push(row.identifier.toLowerCase());
     }
   });
 
+  // Tahap 4: Cari SKU langsung dan alias secara paralel.
   const [directProducts, aliases] = await Promise.all([
     upperSkus.length > 0
       ? stockRepository.findProductsBySkus([...new Set(upperSkus)])
@@ -789,46 +955,46 @@ const previewStockImport = async (file) => {
   ]);
 
   const productMap = new Map(
-    directProducts.map((p) => [p.sku.toUpperCase(), p])
-  );
-  const aliasMap = new Map(
-    aliases.map((a) => [a.normalized_teks, a.sku_hasil.toUpperCase()])
+    directProducts.map((product) => [
+      product.sku.toUpperCase(),
+      product,
+    ])
   );
 
+  const aliasMap = new Map(
+    aliases.map((alias) => [
+      alias.normalized_teks,
+      alias.sku_hasil.toUpperCase(),
+    ])
+  );
+
+  // Ambil produk hasil alias yang belum masuk productMap.
   const missingAliasSkus = [
-    ...new Set(aliases.map((a) => a.sku_hasil.toUpperCase())),
+    ...new Set(aliases.map((alias) => alias.sku_hasil.toUpperCase())),
   ].filter((sku) => !productMap.has(sku));
 
   if (missingAliasSkus.length > 0) {
     const aliasProducts =
       await stockRepository.findProductsBySkus(missingAliasSkus);
-    aliasProducts.forEach((p) => productMap.set(p.sku.toUpperCase(), p));
+
+    aliasProducts.forEach((product) => {
+      productMap.set(product.sku.toUpperCase(), product);
+    });
   }
 
+  // Tahap 5: Validasi bisnis tetap berada di Express.
   const candidateValidRows = [];
-  const rejectedRows = [];
 
-  rawRows.forEach((row, idx) => {
-    const rowNumber = row.rowNumber || idx + 2;
-    const tanggal = String(row.tanggal || '').trim();
-    const rawIdentifier = String(
-      row.sku || row.produk || row.namaProduk || ''
-    ).trim();
-    const rawJenis = String(row.jenis || '').trim();
-    const rawQty = row.qty;
-    const catatan =
-      row.catatan !== undefined && row.catatan !== null
-        ? String(row.catatan).trim()
-        : '';
-
-    const rawText =
-      row.rawText ||
-      [tanggal, rawIdentifier, rawJenis, rawQty, catatan]
-        .filter(
-          (val) =>
-            val !== undefined && val !== null && String(val).trim() !== ''
-        )
-        .join(' | ');
+  candidateRows.forEach((row) => {
+    const {
+      rowNumber,
+      tanggal,
+      identifier,
+      jenis: rawJenis,
+      qty: rawQty,
+      catatan,
+      rawText,
+    } = row;
 
     if (!isValidIsoDate(tanggal)) {
       rejectedRows.push({
@@ -836,21 +1002,25 @@ const previewStockImport = async (file) => {
         rawText,
         reason: `Format tanggal "${tanggal}" tidak valid (gunakan YYYY-MM-DD)`,
       });
+
       return;
     }
 
-    const resolvedSkuKey = productMap.has(rawIdentifier.toUpperCase())
-      ? rawIdentifier.toUpperCase()
-      : aliasMap.get(rawIdentifier.toLowerCase());
+    const resolvedSkuKey = productMap.has(identifier.toUpperCase())
+      ? identifier.toUpperCase()
+      : aliasMap.get(identifier.toLowerCase());
 
-    const product = resolvedSkuKey ? productMap.get(resolvedSkuKey) : null;
+    const product = resolvedSkuKey
+      ? productMap.get(resolvedSkuKey)
+      : null;
 
     if (!product) {
       rejectedRows.push({
         rowNumber,
         rawText,
-        reason: `SKU "${rawIdentifier}" tidak ditemukan di katalog`,
+        reason: `SKU "${identifier}" tidak ditemukan di katalog`,
       });
+
       return;
     }
 
@@ -860,26 +1030,32 @@ const previewStockImport = async (file) => {
         rawText,
         reason: `Produk "${product.sku}" sudah nonaktif`,
       });
+
       return;
     }
 
-    const normalizedJenis = IMPORT_MOVEMENT_ALIASES[rawJenis.toLowerCase()];
+    const normalizedJenis =
+      IMPORT_MOVEMENT_ALIASES[rawJenis.toLowerCase()];
+
     if (!normalizedJenis) {
       rejectedRows.push({
         rowNumber,
         rawText,
         reason: `Jenis mutasi "${rawJenis}" tidak valid (gunakan: restok, retur, rusak, penyesuaian)`,
       });
+
       return;
     }
 
     const parsedQty = Number(rawQty);
+
     if (!Number.isFinite(parsedQty) || parsedQty === 0) {
       rejectedRows.push({
         rowNumber,
         rawText,
         reason: `Jumlah qty "${rawQty}" harus berupa angka tidak nol`,
       });
+
       return;
     }
 
@@ -889,11 +1065,14 @@ const previewStockImport = async (file) => {
         rawText,
         reason: `Jumlah qty "${rawQty}" untuk jenis ${rawJenis} harus lebih besar dari 0`,
       });
+
       return;
     }
 
     const signedQty =
-      normalizedJenis === 'DAMAGED_OUT' ? -Math.abs(parsedQty) : parsedQty;
+      normalizedJenis === 'DAMAGED_OUT'
+        ? -Math.abs(parsedQty)
+        : parsedQty;
 
     candidateValidRows.push({
       rowNumber,
@@ -903,11 +1082,12 @@ const previewStockImport = async (file) => {
       satuanStok: product.satuan_stok,
       jenis: normalizedJenis,
       qty: signedQty,
-      catatan: catatan || null,
+      catatan,
       rawText,
     });
   });
 
+  // Tahap 6: Periksa duplikat.
   const { uniqueRows, duplicateRows: duplicates } =
     await splitDuplicateImportRows(candidateValidRows);
 
@@ -921,92 +1101,178 @@ const previewStockImport = async (file) => {
     qty: row.qty,
     catatan: row.catatan,
   }));
+
   const duplicateRows = duplicates.map(({ row, reason }) => ({
     rowNumber: row.rowNumber,
     rawText: row.rawText,
     reason,
   }));
 
-  return {
-    fileName,
-    summary: {
-      totalRows: rawRows.length,
-      readyCount: validRows.length,
-      duplicateCount: duplicateRows.length,
-      errorCount: rejectedRows.length,
+  // Tahap 7: Pertahankan format respons lama untuk frontend.
+  return persistStockImportPreview(
+    {
+      fileName,
+      summary: {
+        totalRows: rawRows.length,
+        readyCount: validRows.length,
+        duplicateCount: duplicateRows.length,
+        errorCount: rejectedRows.length,
+      },
+      validRows,
+      duplicateRows,
+      rejectedRows,
+      headerMapping: processed.headerMapping || {},
+      processingSummary: processed.summary,
+      changeLog: processed.changeLog || [],
     },
-    validRows,
-    duplicateRows,
-    rejectedRows,
-  };
+    user
+  );
 };
 
+
+
+/**
+ * Menyimpan import stok berdasarkan preview yang sudah tersimpan
+ * di PostgreSQL.
+ *
+ * Browser hanya mengirim previewId.
+ * Seluruh data import diambil dari preview_data JSONB.
+ */
 const commitStockImport = async ({
-  fileName,
-  duplicateCount,
-  validRows,
-  rejectedRows,
+  previewId,
+  requestedByUserId,
   importedBy,
 }) => {
-  if (validRows.length > 0) {
-    const skus = [...new Set(validRows.map((r) => r.sku))];
-    const products = await stockRepository.findProductsBySkus(skus);
-    const productMap = new Map(products.map((p) => [p.sku, p]));
+  const userId = Number(requestedByUserId);
 
-    validRows.forEach((row) => {
-      const product = productMap.get(row.sku);
-      if (!product) {
-        throw new NotFoundError(`Produk dengan SKU ${row.sku} tidak ditemukan`);
-      }
-      if (!product.is_active) {
-        throw new InvariantError(
-          `Produk ${row.sku} sudah nonaktif (discontinue)`
-        );
-      }
-    });
-  }
-
-  // Cek ulang duplikat di server: payload commit berasal dari client sehingga
-  // tidak boleh dipercaya begitu saja (mis. tombol simpan ditekan dua kali).
-  const { uniqueRows, duplicateRows } =
-    await splitDuplicateImportRows(validRows);
-  const totalDuplicate = duplicateCount + duplicateRows.length;
-
-  if (uniqueRows.length === 0 && validRows.length > 0) {
-    throw new InvariantError(
-      'Semua baris valid sudah tercatat sebelumnya, tidak ada data baru untuk disimpan'
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    throw new AuthenticationError(
+      'Sesi pengguna tidak valid. Silakan login kembali.'
     );
   }
 
-  const totalRows = uniqueRows.length + totalDuplicate + rejectedRows.length;
-  const { batch, insertedMovements } =
-    await stockRepository.commitStockImportBatch({
-      fileName,
-      totalRows,
-      validRows: uniqueRows,
-      duplicateCount: totalDuplicate,
-      rejectedRows,
-      importedBy,
-    });
-
-  return {
-    batch: {
-      batchId: Number(batch.batch_id),
-      jenisImpor: batch.jenis_impor,
-      berkas: batch.nama_berkas,
-      barisTotal: Number(batch.baris_total),
-      barisBaru: Number(batch.baris_baru),
-      barisDuplikat: Number(batch.baris_duplikat),
-      barisDitolak: Number(batch.baris_ditolak),
-      status: batch.status,
-      diimporOleh: batch.diimpor_oleh,
-      diimporPada: batch.diimpor_pada,
+  return stockRepository.withStockImportPreviewTransaction(
+    {
+      previewId,
+      requestedByUserId: userId,
     },
-    insertedCount: insertedMovements.length,
-    skippedDuplicateCount: duplicateRows.length,
-    rejectedLoggedCount: rejectedRows.length,
-  };
+    async (preview, client) => {
+      // Tahap 1: Validasi data preview dari PostgreSQL.
+      const {
+        fileName,
+        duplicateCount,
+        validRows,
+        rejectedRows,
+      } = validateStockImportPreviewData(preview.preview_data);
+
+      // Tahap 2: Periksa ulang keberadaan dan status produk.
+      // Gunakan koneksi transaksi yang sama.
+      if (validRows.length > 0) {
+        const skus = [
+          ...new Set(validRows.map((row) => row.sku)),
+        ];
+
+        const products = await stockRepository.findProductsBySkus(
+          skus,
+          client
+        );
+
+        const productMap = new Map(
+          products.map((product) => [
+            product.sku,
+            product,
+          ])
+        );
+
+        validRows.forEach((row) => {
+          const product = productMap.get(row.sku);
+
+          if (!product) {
+            throw new NotFoundError(
+              `Produk dengan SKU ${row.sku} tidak ditemukan`
+            );
+          }
+
+          if (!product.is_active) {
+            throw new InvariantError(
+              `Produk ${row.sku} sudah nonaktif (discontinue)`
+            );
+          }
+        });
+      }
+
+      // Tahap 3: Kunci kombinasi tanggal dan SKU.
+      // Semua commit import yang menggunakan kombinasi sama
+      // harus menunggu sampai transaksi sebelumnya selesai.
+      await stockRepository.lockStockImportMovements(
+        validRows,
+        client
+      );
+
+      // Tahap 4: Periksa ulang duplikat setelah memperoleh lock.
+      const {
+        uniqueRows,
+        duplicateRows,
+      } = await splitDuplicateImportRows(validRows, client);
+
+      const totalDuplicate =
+        duplicateCount + duplicateRows.length;
+
+      // Pertahankan perilaku commit sebelumnya.
+      if (uniqueRows.length === 0 && validRows.length > 0) {
+        throw new InvariantError(
+          'Semua baris valid sudah tercatat sebelumnya, tidak ada data baru untuk disimpan'
+        );
+      }
+
+      // Tahap 4: Hitung total baris yang akan dicatat.
+      const totalRows =
+        uniqueRows.length +
+        totalDuplicate +
+        rejectedRows.length;
+
+      // Tahap 5: Simpan batch dan mutasi stok.
+      // Fungsi ini tidak membuka transaksi baru.
+      const {
+        batch,
+        insertedMovements,
+      } = await stockRepository.insertStockImportBatch(
+        {
+          fileName,
+          totalRows,
+          validRows: uniqueRows,
+          duplicateCount: totalDuplicate,
+          rejectedRows,
+          importedBy:
+            importedBy || preview.requested_by_username,
+        },
+        client
+      );
+
+      // Tahap 6: Kembalikan format respons lama.
+      // Penandaan consumed_at dilakukan oleh
+      // withStockImportPreviewTransaction setelah callback ini berhasil.
+      return {
+        batch: {
+          batchId: Number(batch.batch_id),
+          jenisImpor: batch.jenis_impor,
+          berkas: batch.nama_berkas,
+          barisTotal: Number(batch.baris_total),
+          barisBaru: Number(batch.baris_baru),
+          barisDuplikat: Number(batch.baris_duplikat),
+          barisDitolak: Number(batch.baris_ditolak),
+          status: batch.status,
+          diimporOleh: batch.diimpor_oleh,
+          diimporPada: batch.diimpor_pada,
+        },
+        insertedCount: insertedMovements.length,
+        skippedDuplicateCount: duplicateRows.length,
+        rejectedLoggedCount: rejectedRows.length,
+      };
+    }
+  );
 };
+
 
 module.exports = {
   getStocks,

@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../hooks/useAuth";
-import { loginService } from "../services/authService";
-import LoginInput from "../components/auth/LoginInput";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { loginService } from '../services/authService';
+import LoginInput from '../components/auth/LoginInput';
 
 function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionExpired } = useAuth();
   const navigate = useNavigate();
-  
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -16,18 +16,12 @@ function LoginPage() {
     setErrorMessage('');
 
     try {
-      // Panggil simulasi API dari authService
       const response = await loginService({ username, password });
-      
-      // Jika sukses, simpan token & data user ke context
-      login(response.accessToken, response.user); 
-      
-      // Arahkan ke dashboard
-      navigate('/dashboard');
-      
+      login(response.accessToken, response.user);
+      navigate('/dashboard', { replace: true });
     } catch (error) {
-      // Jika gagal, tampilkan pesan error dari service
-      setErrorMessage(error.message);
+      setErrorMessage(error.message || 'Login gagal. Silakan coba kembali.');
+    } finally {
       setSubmitting(false);
     }
   }
@@ -53,11 +47,18 @@ function LoginPage() {
             Sign in to access the SuburOnline Inventory System.
           </p>
         </div>
-        
-        {/* ✅ PERBAIKAN: Hanya kirim props yang dibutuhkan */}
+
         <LoginInput onLogin={handleLogin} submitting={submitting} />
-        
-        {/* Pesan Error */}
+
+        {/* Pesan error dari API atau koneksi jaringan */}
+        {sessionExpired && !errorMessage && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-amber-700 text-sm text-center" role="status">
+              Sesi Anda telah berakhir. Silakan login kembali.
+            </p>
+          </div>
+        )}
+
         {errorMessage && (
           <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl">
             <p className="text-red-600 text-sm text-center" role="alert">
@@ -65,15 +66,6 @@ function LoginPage() {
             </p>
           </div>
         )}
-
-        {/* Info Akun Dummy untuk Uji Coba */}
-        <div className="mt-8 pt-6 border-t border-gray-100">
-          <p className="text-xs text-gray-400 text-center mb-2">Akun untuk Uji Coba:</p>
-          <div className="flex flex-col items-center gap-1 text-xs text-gray-500">
-            <span><strong>fauzi</strong> / fauzi123 (Owner)</span>
-            <span><strong>istri</strong> / istri123 (Co-Owner)</span>
-          </div>
-        </div>
       </div>
     </div>
   );

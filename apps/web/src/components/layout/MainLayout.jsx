@@ -5,24 +5,17 @@ import BottomNav from './BottomNav';
 
 function MainLayout() {
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
-      
-      {/* 1. SIDEBAR (Hanya Desktop) */}
-      <div className="hidden md:block fixed left-0 top-0 h-screen w-64 z-40">
+    <div className="min-h-dvh bg-[#FAF9F6]">
+      <div className="fixed left-0 top-0 z-40 hidden h-dvh w-64 md:block">
         <Sidebar />
       </div>
 
-      {/* 2. HEADER MOBILE (Hanya Mobile) */}
       <MobileHeader />
 
-      {/* 3. KONTEN UTAMA */}
-      {/* pt-16 (padding top untuk mobile header) & pb-24 (padding bottom untuk bottom nav) */}
-      {/* md:ml-64 (margin kiri untuk desktop) & md:pt-8 md:pb-8 */}
-      <main className="pt-20 pb-24 px-4 md:ml-64 md:pt-8 md:pb-8 md:px-8 h-screen overflow-y-auto">
+      <main className="h-dvh min-h-0 overflow-y-auto overscroll-y-contain px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:ml-64 md:px-8 md:pt-8 md:pb-8">
         <Outlet />
       </main>
 
-      {/* 4. BOTTOM NAV (Hanya Mobile) */}
       <BottomNav />
     </div>
   );

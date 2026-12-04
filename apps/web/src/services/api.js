@@ -1,53 +1,51 @@
 import axios from 'axios';
 
-// 1. Buat Instance Axios
-// Gunakan environment variable (VITE_API_URL) jika nanti sudah deploy ke production
+// Dikirim ke window saat Back-End menolak token (401) pada sesi yang sedang aktif.
+// AuthProvider mendengarkan event ini dan membersihkan sesi tanpa reload halaman.
+export const AUTH_EXPIRED_EVENT = 'auth:expired';
+
+// VITE_API_URL sudah mencakup prefix /api (lihat .env.example).
+const baseURL = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(
+  /\/+$/,
+  '',
+);
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000', // Sesuaikan dengan URL backend Anda
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  timeout: 10000, // Batas waktu request (10 detik)
+  baseURL,
+  timeout: 15000,
 });
 
-// 2. Request Interceptor
-// Fungsi ini akan dijalankan SEBELUM request dikirim ke server
+// Request Interceptor
 api.interceptors.request.use(
   (config) => {
-    // Ambil token dari localStorage
     const token = localStorage.getItem('accessToken');
-    
-    // Jika token ada, sisipkan ke header Authorization
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
+
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error),
 );
 
-// 3. Response Interceptor (Opsional tapi Sangat Direkomendasikan)
-// Fungsi ini akan dijalankan SETELAH response diterima dari server
+// Response Interceptor
 api.interceptors.response.use(
-  (response) => {
-    // Jika request sukses, langsung kembalikan datanya
-    return response;
-  },
+  (response) => response,
   (error) => {
-    // Jika server merespons dengan status 401 (Unauthorized / Token Expired)
-    if (error.response && error.response.status === 401) {
-      // Hapus token yang sudah tidak valid
+    const isLoginRequest = error.config?.url?.includes('/authentications');
+    const hadSession = Boolean(localStorage.getItem('accessToken'));
+
+    // 401 pada login = kredensial salah, biarkan halaman login menampilkan pesannya.
+    // 401 pada sesi aktif = token kedaluwarsa/tidak valid.
+    if (error.response?.status === 401 && hadSession && !isLoginRequest) {
       localStorage.removeItem('accessToken');
-      
-      // Redirect paksa ke halaman login
-      window.location.href = '/login';
+      localStorage.removeItem('userData');
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
-    
+
     return Promise.reject(error);
-  }
+  },
 );
 
 export default api;

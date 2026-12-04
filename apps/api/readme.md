@@ -38,7 +38,7 @@ Struktur direktori Backend API:
 
 ```text
 apps/api/
-├── migrations/                  # 27 file migrasi individual (auth, 20 tabel v4, 11 view, & seed reorder)
+├── migrations/                  # 30 file migrasi individual (auth, 20 tabel v4, 11 view, & seed reorder)
 ├── docs/
 │   └── api-contract.md          # Kontrak seluruh endpoint untuk FE & tim AI/ML
 ├── postman/                     # Koleksi dan environment pengujian Postman
@@ -325,7 +325,7 @@ SELECT
 
 Nilai verifikasi yang diharapkan:
 
-- `total_migrations = 27`
+- `total_migrations = 30` (setelah seluruh migration Data Processing dan stock import preview diterapkan)
 - `total_users = 3`
 - `active_products = 190`
 - `induk_karung = 4`
@@ -336,7 +336,7 @@ Nilai verifikasi yang diharapkan:
 
 ## 7. Database Migration
 
-Backend menggunakan `node-pg-migrate` dengan pola **1 file migrasi per objek** (total 27 migrasi) untuk memudahkan _rollback_ parsial bila diperlukan.
+Backend menggunakan `node-pg-migrate` dengan pola **1 file migrasi per objek** (total 30 migrasi) untuk memudahkan _rollback_ parsial bila diperlukan.
 
 ### Menjalankan seluruh pending migrations
 
@@ -531,3 +531,8 @@ git push origin main
 ---
 
 **Toko Subur – Backend Development Team**
+
+
+## Integrasi Data Processing FastAPI
+
+Rancangan dan konfigurasi Main Back-End untuk full-batch processing didokumentasikan pada [`docs/DATA_PROCESSING_INTEGRATION.md`](docs/DATA_PROCESSING_INTEGRATION.md). Fitur ini menambahkan metadata `data_processing_runs` dan tidak menggantikan endpoint import stok maupun transaksi individual.

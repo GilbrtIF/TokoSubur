@@ -1,29 +1,95 @@
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+import api from './api';
 
-// langkah 1 - baca file, kembalikan hasil bacaan (preview)
+const extractError = (error, fallback) =>
+  error.response?.data?.message ||
+  (error.code === 'ERR_NETWORK' ? 'Tidak dapat terhubung ke server API.' : fallback);
+
 export async function previewSalesFile(file) {
-  await wait(800);
-  if (/salah|error/i.test(file.name)) {
-    throw new Error('Kolom wajib TANGGAL PESANAN MASUK atau NO ORDER tidak ditemukan.');
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await api.post('/transactions/import/preview', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+
+    const data = response.data.data;
+    const { summary } = data;
+
+    return {
+      totalRead: summary.totalRows,
+      newCount: summary.readyCount,
+      duplicateCount: summary.duplicateCount,
+      errorCount: summary.errorCount,
+      transactionCount: summary.transactionCount,
+      totalRevenue: summary.totalRevenue,
+      rows: [
+        ...data.validRows.map((r) => ({
+          rowKey: `valid-${r.rowNumber}`,
+          date: r.tanggal,
+          kanal: r.kanal,
+          orderNo: r.noPesanan || '(Auto Nota Harian)',
+          name: r.namaProduk,
+          sku: r.sku,
+          price: r.hargaSatuan,
+          qty: r.qty,
+          discount: r.diskonRp,
+          total: r.revenue,
+          status: 'baru',
+          message: 'Siap disimpan',
+        })),
+        ...data.duplicateRows.map((r) => ({
+          rowKey: `dup-${r.rowNumber}`,
+          date: '-',
+          kanal: '-',
+          orderNo: `Baris ${r.rowNumber}`,
+          name: r.rawText,
+          sku: '-',
+          price: 0,
+          qty: 0,
+          discount: 0,
+          total: 0,
+          status: 'duplikat',
+          message: r.reason,
+        })),
+        ...data.rejectedRows.map((r) => ({
+          rowKey: `err-${r.rowNumber}`,
+          date: '-',
+          kanal: '-',
+          orderNo: `Baris ${r.rowNumber}`,
+          name: r.rawText,
+          sku: '-',
+          price: 0,
+          qty: 0,
+          discount: 0,
+          total: 0,
+          status: 'error',
+          message: r.reason,
+        })),
+      ],
+      raw: data,
+    };
+  } catch (error) {
+    throw new Error(extractError(error, 'Gagal membaca file laporan penjualan'), {
+      cause: error,
+    });
   }
-  // nanti ganti dengan api.post('/transactions/import/preview', formData)
-  return {
-    totalRead: 48,
-    newCount: 42,
-    duplicateCount: 3,
-    errorCount: 1,
-    rows: [
-      { date: '2026-10-01', orderNo: 'SHP-261001-001', name: 'Pupuk Urea 50 kg', sku: 'PUP-URE-001', price: 310000, qty: 100, status: 'baru' },
-      { date: '2026-10-15', orderNo: 'SHP-261015-002', name: 'Benih Padi Inpari-32 5 kg', sku: 'BNH-PAD-001', price: 160000, qty: 5, status: 'baru' },
-      { date: '2026-10-15', orderNo: 'SHP-261015-004', name: 'Sprayer Elektrik 16 L', sku: 'ALT-SPR-001', price: 100000, qty: -3, status: 'error' },
-      { date: '2026-10-01', orderNo: 'SHP-261001-005', name: 'Pupuk Urea 50 kg', sku: 'PUP-URE-001', price: 310000, qty: 100, status: 'duplikat' },
-    ],
-  };
 }
 
-// Langkah 2 - simpan
-export async function saveSalesImport({ file, channel }) {
-  await wait(600);
-  // nanti ganti dengan api.post('/transactions/import', formData) memakai file + channel
-  return { status: 'success', file: file.name, channel };
+export async function saveSalesImport({ file, preview }) {
+  try {
+    const { raw } = preview;
+    const response = await api.post('/transactions/import/commit', {
+      fileName: raw.fileName || file.name,
+      duplicateCount: raw.duplicateRows.length,
+      validRows: raw.validRows,
+      rejectedRows: raw.rejectedRows,
+    });
+    return response.data;
+  } catch (error) {
+    throw new Error(extractError(error, 'Gagal menyimpan hasil import penjualan'), {
+      cause: error,
+    });
+  }
 }
