@@ -20,7 +20,7 @@ function HistoryGroup({ date, time, type, items, defaultOpen = false }) {
           </div>
           <div className="text-left">
             <h3 className="text-sm font-bold text-gray-900">{date}</h3>
-            <p className="text-xs text-gray-400">({time})</p>
+            {time && <p className="text-xs text-gray-400">({time})</p>}
           </div>
         </div>
 
@@ -46,7 +46,7 @@ function HistoryGroup({ date, time, type, items, defaultOpen = false }) {
 
 HistoryGroup.propTypes = {
   date: PropTypes.string.isRequired,
-  time: PropTypes.string.isRequired,
+  time: PropTypes.string,
   type: PropTypes.string.isRequired,
   items: PropTypes.arrayOf(PropTypes.object).isRequired,
   defaultOpen: PropTypes.bool,

@@ -37,7 +37,7 @@ exports.up = (pgm) => {
   });
 
   pgm.sql(`
-    INSERT INTO users (username, password_hash, name, role) VALUES 
+    INSERT INTO users (username, password_hash, name, role) VALUES
     ('admin', 'password123', 'Administrator Sistem', 'admin'),
     ('fauzi', 'fauzi123', 'Fauzi', 'owner'),
     ('istri', 'istri123', 'Istri Fauzi', 'co-owner');

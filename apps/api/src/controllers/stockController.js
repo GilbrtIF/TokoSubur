@@ -134,7 +134,11 @@ const submitStockOpname = async (req, res, next) => {
 const previewStockImport = async (req, res, next) => {
   try {
     const { file } = req;
-    const result = await stockService.previewStockImport(file);
+
+    const result = await stockService.previewStockImport(
+      file,
+      req.user
+    );
 
     return res.status(200).json({
       status: 'success',
@@ -148,9 +152,11 @@ const previewStockImport = async (req, res, next) => {
 const commitStockImport = async (req, res, next) => {
   try {
     const payload = validateStockImportCommitPayload(req.body);
+
     const result = await stockService.commitStockImport({
-      ...payload,
-      importedBy: req.user ? req.user.username : null,
+      previewId: payload.previewId,
+      requestedByUserId: req.user.id,
+      importedBy: req.user.username,
     });
 
     return res.status(201).json({

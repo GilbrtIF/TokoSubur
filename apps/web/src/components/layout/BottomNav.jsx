@@ -1,5 +1,11 @@
-import { NavLink } from 'react-router-dom';
-import { LayoutGrid, Box, CreditCard, TrendingUp, Sparkles } from 'lucide-react';
+﻿import { NavLink } from 'react-router-dom';
+import {
+  LayoutGrid,
+  Box,
+  CreditCard,
+  TrendingUp,
+  Sparkles,
+} from 'lucide-react';
 
 function BottomNav() {
   const menus = [
@@ -11,26 +17,33 @@ function BottomNav() {
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-100 z-50 pb-safe px-2 py-2">
-      <div className="flex items-center justify-between gap-1">
+    <nav
+      aria-label="Navigasi utama"
+      className="md:hidden fixed bottom-0 left-0 z-50 w-full border-t border-gray-100 bg-white/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur"
+    >
+      <div className="mx-auto flex w-full max-w-xl items-center justify-around gap-1">
         {menus.map((menu) => (
           <NavLink
             key={menu.path}
             to={menu.path}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center flex-1 py-1.5 px-1 rounded-2xl transition-all duration-200 ${
-                isActive 
-                  ? 'bg-black text-white' 
+              `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors ${
+                isActive
+                  ? 'bg-black text-white'
                   : 'text-gray-500 hover:bg-gray-50'
               }`
             }
           >
             {({ isActive }) => (
               <>
-                <div className={`${isActive ? 'text-[#C6F25E]' : ''} mb-1`}>
+                <span className={isActive ? 'text-[#C6F25E]' : ''}>
                   {menu.icon}
-                </div>
-                <span className={`text-[9px] leading-tight ${isActive ? 'font-bold' : 'font-medium'}`}>
+                </span>
+                <span
+                  className={`text-center text-[9px] leading-tight ${
+                    isActive ? 'font-bold' : 'font-medium'
+                  }`}
+                >
                   {menu.label}
                 </span>
               </>

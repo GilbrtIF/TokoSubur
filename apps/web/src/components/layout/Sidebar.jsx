@@ -1,10 +1,11 @@
-import { 
-  LayoutGrid as GridIcon, 
-  Box as BoxIcon, 
-  CreditCard as CardIcon, 
-  TrendingUp as ChartIcon, 
-  Sparkles as SparklesIcon, 
-  Settings as GearIcon 
+import {
+  LayoutGrid as GridIcon,
+  Box as BoxIcon,
+  CreditCard as CardIcon,
+  TrendingUp as ChartIcon,
+  Sparkles as SparklesIcon,
+  Settings as GearIcon,
+  Database as DatabaseIcon,
 } from 'lucide-react';
 
 import SidebarItem from '../sidebar/SidebarItem';
@@ -19,6 +20,11 @@ function Sidebar() {
         { label: 'Dashboard', path: '/dashboard', icon: <GridIcon size={20} /> },
         { label: 'Inventory', path: '/inventory', icon: <BoxIcon size={20} /> },
         { label: 'Transactions', path: '/transactions', icon: <CardIcon size={20} /> },
+        {
+          label: 'Data Processing',
+          path: '/data-processing',
+          icon: <DatabaseIcon size={20} />,
+        },
         { label: 'Sales Analytics', path: '/analytics', icon: <ChartIcon size={20} /> },
       ],
     },
