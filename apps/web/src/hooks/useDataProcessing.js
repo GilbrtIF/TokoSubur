@@ -99,6 +99,13 @@ export function useProcessingRunCounts() {
       approvedQuery,
       failedQuery,
     ].some((query) => query.isError),
+    refetch: () =>
+      Promise.all([
+        totalQuery.refetch(),
+        reviewQuery.refetch(),
+        approvedQuery.refetch(),
+        failedQuery.refetch(),
+      ]),
   };
 }
 

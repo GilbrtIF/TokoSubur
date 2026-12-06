@@ -41,7 +41,7 @@ htmlcov/
 
 # ===== ML Artifacts & Dataset =====
 # Jangan commit model yang berat atau data rahasia pemilik
-apps/ml-service/artifacts/*
+#apps/ml-service/artifacts/*
 !apps/ml-service/artifacts/.gitkeep
 data/*
 !data/.gitkeep
@@ -77,3 +77,7 @@ node_modules/
 # Legacy backend
 /apps/api_/
 /apps/api_.zip
+
+# Local Data Processing service & SSL certificates
+/apps/data-processing/
+/apps/api/certs/supabase-root-ca.crt

@@ -103,9 +103,7 @@ function DataProcessingPage() {
 
   const handleRefresh = () => {
     runsQuery.refetch();
-    countsQuery.isError || countsQuery.isLoading
-      ? undefined
-      : undefined;
+    countsQuery.refetch();
   };
 
   return (

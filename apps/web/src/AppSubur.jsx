@@ -24,27 +24,6 @@ function AppSubur() {
           isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />
         }
       />
-      <Route path="data-processing" element={<DataProcessingPage />} />
-
-    <Route
-      path="analytics"
-      element={
-        <ComingSoonPage
-          title="Sales Analytics"
-          description="Halaman analitik penjualan sedang dikembangkan."
-        />
-      }
-    />
-
-    <Route
-      path="ai-agents"
-      element={
-        <ComingSoonPage
-          title="AI Agents"
-          description="Halaman AI Agents sedang dikembangkan untuk mendukung analisis dan otomatisasi operasional toko."
-        />
-      }
-    />
 
       {/* Route Utama (Dengan Sidebar / MainLayout) */}
       {isAuthenticated && (
@@ -53,6 +32,25 @@ function AppSubur() {
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/inventory/history" element={<StockHistoryPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/data-processing" element={<DataProcessingPage />} />
+          <Route
+            path="/analytics"
+            element={
+              <ComingSoonPage
+                title="Sales Analytics"
+                description="Halaman analitik penjualan sedang dikembangkan."
+              />
+            }
+          />
+          <Route
+            path="/ai-agents"
+            element={
+              <ComingSoonPage
+                title="AI Agents"
+                description="Halaman AI Agents sedang dikembangkan untuk mendukung analisis dan otomatisasi operasional toko."
+              />
+            }
+          />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       )}

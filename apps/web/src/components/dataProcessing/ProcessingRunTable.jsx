@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { FileArchive } from 'lucide-react';
-import ProcessingStatusBadge from './processingStatusBadge';
+import ProcessingStatusBadge from './ProcessingStatusBadge';
 
 const formatDate = (value) => {
   if (!value) return '-';
