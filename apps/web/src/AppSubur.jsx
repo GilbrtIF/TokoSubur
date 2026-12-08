@@ -6,7 +6,7 @@ import DashboardPage from './pages/DashboardPage';
 import InventoryPage from './pages/InventoryPage';
 import StockHistoryPage from './pages/StockHistoryPage';
 import TransactionsPage from './pages/TransactionsPage';
-/*import SalesAnalyticsPage from './pages/SalesAnalyticsPage';*/
+import SalesAnalyticsPage from './pages/SalesAnalyticsPage';
 /*import AIAgentsPage from './pages/AIAgentsPage';*/
 import SettingsPage from './pages/SettingsPage';
 import DataProcessingPage from './pages/DataProcessingPage';
@@ -33,15 +33,7 @@ function AppSubur() {
           <Route path="/inventory/history" element={<StockHistoryPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/data-processing" element={<DataProcessingPage />} />
-          <Route
-            path="/analytics"
-            element={
-              <ComingSoonPage
-                title="Sales Analytics"
-                description="Halaman analitik penjualan sedang dikembangkan."
-              />
-            }
-          />
+          <Route path="/analytics" element={<SalesAnalyticsPage />} />
           <Route
             path="/ai-agents"
             element={
