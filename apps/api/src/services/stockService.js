@@ -4,6 +4,7 @@ const dataProcessingClient = require('../integrations/dataProcessingClient');
 const InvariantError = require('../exceptions/invariantError');
 const NotFoundError = require('../exceptions/notFoundError');
 const AuthenticationError = require('../exceptions/authenticationError');
+const { parseStockTemplate } = require('../utils/importTemplateParser');
 
 const {
   validateStockImportPreviewData,
@@ -11,6 +12,8 @@ const {
 
 const IMPORT_MOVEMENT_ALIASES = {
   restok: 'RESTOCK_IN',
+  'retur pembeli': 'RETURN_IN',
+  'rusak/kadaluarsa': 'DAMAGED_OUT',
   restock_in: 'RESTOCK_IN',
   retur: 'RETURN_IN',
   return_in: 'RETURN_IN',
@@ -800,12 +803,13 @@ const previewStockImport = async (file, user) => {
     throw new InvariantError('Berkas import stok wajib diunggah');
   }
 
-  // Tahap 1: Kirim file ke FastAPI untuk parsing dan normalisasi.
-  const processed = await dataProcessingClient.previewStockImport(file);
+  const template = /\.xlsx?$/i.test(file.originalname || '')
+    ? parseStockTemplate(file) : null;
+  // FastAPI menerima bentuk kanonik dari sheet Masuk Keluar setelah header template diverifikasi.
+  const processed = await dataProcessingClient.previewStockImport(template ? template.processingFile : file);
 
   const rawRows = Array.isArray(processed.rows) ? processed.rows : [];
-  const fileName =
-    processed.fileName || file.originalname || 'import_stok.csv';
+  const fileName = file.originalname || processed.fileName || 'import_stok.csv';
 
   if (rawRows.length === 0) {
     throw new InvariantError(
@@ -879,6 +883,9 @@ const getRawValue = (key, fallback) => {
     const parsingErrors = Array.isArray(sourceRow.errors)
       ? sourceRow.errors
       : [];
+    if (template && template.rowErrors.has(rowNumber)) {
+      parsingErrors.push(...template.rowErrors.get(rowNumber).map((message) => ({ message })));
+    }
 
     // Baris dengan error FastAPI tidak boleh masuk ke validasi bisnis.
     if (parsingErrors.length > 0) {
@@ -1041,13 +1048,21 @@ if (candidateRows.length === 0) {
       rejectedRows.push({
         rowNumber,
         rawText,
-        reason: `Jenis mutasi "${rawJenis}" tidak valid (gunakan: restok, retur, rusak, penyesuaian)`,
+        reason: `Jenis mutasi "${rawJenis}" tidak valid (gunakan: RESTOK, RETUR PEMBELI, RUSAK/KADALUARSA)`,
       });
 
       return;
     }
 
     const parsedQty = Number(rawQty);
+
+    const templateSource = template ? template.rows.find((source) => source.rowNumber === rowNumber) : null;
+    const sourceQty = String(templateSource ? templateSource.cells[3] : '').trim();
+    const boughtInSacks = /^\d+(?:[.,]\d+)?\s+karung$/i.test(sourceQty);
+    if (boughtInSacks && (!product.is_induk_pemecahan || !Number(product.isi_per_pembelian))) {
+      rejectedRows.push({ rowNumber, rawText, reason: 'Qty dalam karung hanya berlaku untuk SKU induk dengan isi per pembelian terdaftar' });
+      return;
+    }
 
     if (!Number.isFinite(parsedQty) || parsedQty === 0) {
       rejectedRows.push({
@@ -1069,10 +1084,21 @@ if (candidateRows.length === 0) {
       return;
     }
 
+    const stockQty = boughtInSacks ? parsedQty * Number(product.isi_per_pembelian) : parsedQty;
     const signedQty =
       normalizedJenis === 'DAMAGED_OUT'
-        ? -Math.abs(parsedQty)
-        : parsedQty;
+        ? -Math.abs(stockQty)
+        : stockQty;
+
+    const supplier = String(templateSource ? templateSource.cells[5] : '').trim();
+    const purchasePrice = templateSource ? templateSource.cells[4] : null;
+    const note = [catatan, normalizedJenis === 'RESTOCK_IN' && supplier ? `Supplier: ${supplier}` : '',
+      normalizedJenis === 'RESTOCK_IN' && templateSource && purchasePrice !== '' ? `Harga beli satuan: ${purchasePrice}` : '']
+      .filter(Boolean).join('; ');
+    if (note.length > 200) {
+      rejectedRows.push({ rowNumber, rawText, reason: 'Keterangan beserta informasi restok maksimal 200 karakter' });
+      return;
+    }
 
     candidateValidRows.push({
       rowNumber,
@@ -1082,7 +1108,7 @@ if (candidateRows.length === 0) {
       satuanStok: product.satuan_stok,
       jenis: normalizedJenis,
       qty: signedQty,
-      catatan,
+      catatan: note || null,
       rawText,
     });
   });

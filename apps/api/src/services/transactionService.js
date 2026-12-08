@@ -8,6 +8,7 @@ const {
 } = require('../utils/tabularFileParser');
 const { round2, toNumberOrNull, clipText } = require('../utils/format');
 const { isOnlineChannel, isOfflineChannel } = require('../utils/channel');
+const { parseSalesTemplate, normalizeSalesTemplateRows } = require('../utils/importTemplateParser');
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TRANSACTION_ID_LENGTH = 60;
@@ -537,7 +538,28 @@ const createTransaction = async ({ tanggal, kanal, noNota, items }) => {
   return { transaction: created, warnings: buildStockWarnings(stocks) };
 };
 
-const readSalesFile = async (file) => {
+const readSalesFile = async (file, options = {}) => {
+  if (/\.xlsx?$/i.test(file.originalname || '')) {
+    const parsed = parseSalesTemplate(file);
+    if (parsed.rows.length === 0) {
+      throw new InvariantError('Berkas tidak memiliki baris penjualan untuk diproses.');
+    }
+    const channels = await masterRepository.findChannels();
+    const chosenChannel = parsed.type === 'offline'
+      ? channels.find(isOfflineChannel)
+      : channels.find((channel) => channel.kanal.toLowerCase() === toText(options.kanal).toLowerCase() && isOnlineChannel(channel));
+    if (!chosenChannel) {
+      throw new InvariantError(parsed.type === 'offline'
+        ? 'Kanal offline belum terdaftar di database.'
+        : 'Pilih marketplace terdaftar sebelum memeriksa laporan online.');
+    }
+    const month = toText(options.month) || (parsed.type === 'offline' && parsed.rows.length
+      ? formatExcelDate(parsed.rows[0].cells[0]).slice(0, 7) : '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      throw new InvariantError('Bulan laporan wajib diisi dengan format YYYY-MM.');
+    }
+    return normalizeSalesTemplateRows(parsed, { kanal: chosenChannel.kanal, month });
+  }
   const rows = await parseTabularFile(file, {
     requiredColumns: SALES_IMPORT_COLUMNS,
     aliases: SALES_IMPORT_ALIASES,
@@ -555,13 +577,18 @@ const readSalesFile = async (file) => {
 };
 
 const analyzeSalesRows = async (rawRows) => {
-  const { validRows, rejectedRows } = await resolveSalesRows(rawRows);
+  const malformed = rawRows.filter((row) => row.templateErrors && row.templateErrors.length);
+  const ready = rawRows.filter((row) => !row.templateErrors || !row.templateErrors.length);
+  const { validRows, rejectedRows } = await resolveSalesRows(ready);
   const { groups, conflicts } = groupRows(validRows);
   const { uniqueGroups, duplicateRows } = await splitDuplicateGroups(groups);
   return {
     uniqueGroups,
     duplicateRows,
-    rejectedRows: [...rejectedRows, ...conflicts].sort(
+    rejectedRows: [...malformed.map((row) => ({
+      rowNumber: row.rowNumber, rawText: row.rawText,
+      reason: row.templateErrors.join('; '),
+    })), ...rejectedRows, ...conflicts].sort(
       (a, b) => a.rowNumber - b.rowNumber
     ),
   };
@@ -580,13 +607,13 @@ const toPreviewRow = (row) => ({
   revenue: row.revenue,
 });
 
-const previewSalesImport = async (file) => {
+const previewSalesImport = async (file, options = {}) => {
   if (!file) {
     throw new InvariantError(
       'Berkas laporan penjualan wajib diunggah pada field file'
     );
   }
-  const rawRows = await readSalesFile(file);
+  const rawRows = await readSalesFile(file, options);
   const { uniqueGroups, duplicateRows, rejectedRows } =
     await analyzeSalesRows(rawRows);
   const validRows = uniqueGroups

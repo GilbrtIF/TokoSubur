@@ -4,10 +4,12 @@ const extractError = (error, fallback) =>
   error.response?.data?.message ||
   (error.code === 'ERR_NETWORK' ? 'Tidak dapat terhubung ke server API.' : fallback);
 
-export async function previewSalesFile(file) {
+export async function previewSalesFile(file, { kanal, month } = {}) {
   try {
     const formData = new FormData();
     formData.append('file', file);
+    if (kanal) formData.append('kanal', kanal);
+    if (month) formData.append('month', month);
 
     const response = await api.post('/transactions/import/preview', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },

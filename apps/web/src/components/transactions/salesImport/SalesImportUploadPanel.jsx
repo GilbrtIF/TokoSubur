@@ -14,11 +14,31 @@ function SalesImportUploadPanel({
   onDraggingChange,
   onChooseFile,
   onRemoveFile,
+  channels,
+  kanal,
+  onKanalChange,
+  month,
+  onMonthChange,
 }) {
   const accept = ALLOWED_FILE_EXTENSIONS.join(',');
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 space-y-3">
+      <div className="grid gap-3 rounded-xl border border-gray-100 bg-white p-3 sm:grid-cols-2">
+        <label className="text-xs font-medium text-gray-700">
+          Marketplace (untuk template online)
+          <select value={kanal} onChange={(event) => onKanalChange(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 p-2">
+            <option value="">Pilih marketplace</option>
+            {channels.filter((channel) => !['offline', 'toko fisik'].includes(String(channel.jenis).toLowerCase())).map((channel) => (
+              <option key={channel.kanal} value={channel.kanal}>{channel.kanal}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-medium text-gray-700">
+          Bulan laporan (wajib untuk online)
+          <input type="month" value={month} onChange={(event) => onMonthChange(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 p-2" />
+        </label>
+      </div>
       {!file ? (
         <div
           onDragOver={(event) => {
@@ -120,6 +140,11 @@ function SalesImportUploadPanel({
 }
 
 SalesImportUploadPanel.propTypes = {
+  channels: PropTypes.arrayOf(PropTypes.object).isRequired,
+  kanal: PropTypes.string.isRequired,
+  onKanalChange: PropTypes.func.isRequired,
+  month: PropTypes.string.isRequired,
+  onMonthChange: PropTypes.func.isRequired,
   inputRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   file: PropTypes.object,
   loading: PropTypes.bool.isRequired,

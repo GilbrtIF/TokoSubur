@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   previewSalesFile,
   saveSalesImport,
 } from '../services/salesImportService';
 import { validateSalesImportFile } from '../utils/salesImportUtils';
+import { getChannels } from '../services/transactionService';
 
 export default function useSalesImport({ onSave }) {
   const inputRef = useRef(null);
@@ -14,6 +15,16 @@ export default function useSalesImport({ onSave }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [channels, setChannels] = useState([]);
+  const [kanal, setKanal] = useState('');
+  const [month, setMonth] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getChannels().then((data) => { if (active) setChannels(data); })
+      .catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, []);
 
   const chooseFile = (selectedFile) => {
     if (!selectedFile) return;
@@ -47,7 +58,7 @@ export default function useSalesImport({ onSave }) {
     setError('');
 
     try {
-      const result = await previewSalesFile(file);
+      const result = await previewSalesFile(file, { kanal, month });
       setPreview(result);
       setStep(2);
     } catch (err) {
@@ -86,6 +97,11 @@ export default function useSalesImport({ onSave }) {
     error,
     loading,
     dragging,
+    channels,
+    kanal,
+    setKanal,
+    month,
+    setMonth,
     setDragging,
     chooseFile,
     removeFile,
