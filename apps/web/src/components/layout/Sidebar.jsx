@@ -1,84 +1,44 @@
-import {
-  LayoutGrid as GridIcon,
-  Box as BoxIcon,
-  CreditCard as CardIcon,
-  TrendingUp as ChartIcon,
-  Sparkles as SparklesIcon,
-  Settings as GearIcon,
-  Database as DatabaseIcon,
-} from 'lucide-react';
+import { LayoutGrid, Box, CreditCard, TrendingUp, Sparkles, Settings, MoreHorizontal } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
+import logo from '../../assets/suburonline-logo.png';
 
-import SidebarItem from '../sidebar/SidebarItem';
-import SidebarProfile from '../sidebar/SidebarProfile';
-
+const groups = [
+  { title: 'WORKSPACE', items: [
+    { label: 'Dashboard', path: '/dashboard', icon: LayoutGrid },
+    { label: 'Inventory', path: '/inventory', icon: Box },
+    { label: 'Transactions', path: '/transactions', icon: CreditCard },
+    { label: 'Sales Analytics', path: '/analytics', icon: TrendingUp },
+  ] },
+  { title: 'INTELLIGENCE', items: [{ label: 'AI Agents', path: '/ai-agents', icon: Sparkles }] },
+];
 
 function Sidebar() {
-  const menuGroups = [
-    {
-      title: 'WORKSPACE',
-      items: [
-        { label: 'Dashboard', path: '/dashboard', icon: <GridIcon size={20} /> },
-        { label: 'Inventory', path: '/inventory', icon: <BoxIcon size={20} /> },
-        { label: 'Transactions', path: '/transactions', icon: <CardIcon size={20} /> },
-        {
-          label: 'Data Processing',
-          path: '/data-processing',
-          icon: <DatabaseIcon size={20} />,
-        },
-        { label: 'Sales Analytics', path: '/analytics', icon: <ChartIcon size={20} /> },
-      ],
-    },
-    {
-      title: 'INTELLIGENCE',
-      items: [
-        { label: 'AI Agents', path: '/ai-agents', icon: <SparklesIcon size={20} /> },
-      ],
-    },
-  ];
-
-  return (
-    <aside className="w-64 h-screen bg-white border-r border-gray-100 flex flex-col p-4 fixed left-0 top-0">
-      
-      {/* LOGO */}
-      <div className="flex items-center gap-2 mb-8 px-2 mt-2">
-        <div className="w-8 h-8 bg-[#C6F25E] rounded-lg flex items-center justify-center text-black">
-          🌱 
-        </div>
-        <span className="text-xl font-bold text-gray-900 tracking-tight">SuburOnline</span>
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  const name = user?.name || 'Fauzi';
+  return <aside className="fixed left-0 top-0 flex h-dvh w-52 flex-col border-r border-[#ECEBE7] bg-white p-3.5">
+    <Link to="/dashboard" className="mb-7 mt-1 flex items-center gap-2 px-1">
+      <img src={logo} alt="" className="h-8 w-8 shrink-0 object-contain" />
+      <span className="text-[15px] font-bold tracking-tight text-gray-900">SuburOnline</span>
+    </Link>
+    <div className="flex-1 space-y-6 overflow-y-auto">{groups.map((group) => <section key={group.title}>
+      <h2 className="mb-2 px-2 text-[9px] font-bold tracking-[.1em] text-[#A09E96]">{group.title}</h2>
+      <div className="space-y-1">{group.items.map(({ label, path, icon: Icon }) => {
+        const active = pathname === path;
+        return <Link key={path} to={path} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[11px] transition ${active ? 'bg-black font-medium text-white' : 'text-[#68665F] hover:bg-[#F7F6F2]'}`}>
+          <Icon size={15} className={active ? 'text-[#D7F45E]' : 'text-[#8A887F]'}/>{label}
+        </Link>;
+      })}</div>
+    </section>)}</div>
+    <div className="border-t border-[#F0EFEB] pt-2">
+      <Link to="/settings" className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[11px] text-[#68665F] hover:bg-[#F7F6F2]"><Settings size={15} className="text-[#8A887F]"/>Settings</Link>
+      <div className="mt-2 flex items-center gap-2 rounded-xl border border-[#ECEBE7] bg-[#FAF9F6] p-2">
+        <span className="grid h-6 w-6 place-items-center rounded-md bg-[#DDF28A] text-[9px] font-bold">{name.slice(0,2).toUpperCase()}</span>
+        <span className="flex-1 truncate text-[10px] font-semibold">{name}</span><button aria-label="Opsi profil" className="text-[#88867F]"><MoreHorizontal size={15}/></button>
       </div>
-
-      {/* MENU UTAMA */}
-      <div className="flex-1 overflow-y-auto">
-        {menuGroups.map((group, index) => (
-          <div key={index} className="mb-6">
-            <h3 className="px-4 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">
-              {group.title}
-            </h3>
-            <div className="space-y-1">
-              {group.items.map((item) => (
-                <SidebarItem
-                  key={item.path}
-                  icon={item.icon}
-                  label={item.label}
-                  path={item.path}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* FOOTER (Settings & Profile) */}
-      <div className="pt-2">
-        <SidebarItem 
-          label="Settings" 
-          path="/settings" 
-          icon={<GearIcon size={20} />} 
-        />
-        <SidebarProfile />
-      </div>
-    </aside>
-  );
+    </div>
+  </aside>;
 }
 
 export default Sidebar;
