@@ -44,7 +44,7 @@ const createTransaction = async (req, res, next) => {
 
 const previewSalesImport = async (req, res, next) => {
   try {
-    const data = await transactionService.previewSalesImport(req.file);
+    const data = await transactionService.previewSalesImport(req.file, req.body);
     return res.status(200).json({ status: 'success', data });
   } catch (error) {
     return next(error);

@@ -5,41 +5,8 @@ export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 export const ALLOWED_FILE_EXTENSIONS = ['.csv', '.xlsx', '.xls'];
 
 export const COLUMN_GUIDE = [
-  {
-    name: 'tanggal',
-    note: 'Format YYYY-MM-DD (Contoh: 2026-10-15)',
-    required: true,
-  },
-  {
-    name: 'kanal',
-    note: 'Offline, Shopee, Tokopedia, atau TikTok Shop',
-    required: true,
-  },
-  {
-    name: 'sku',
-    note: 'Kode SKU terdaftar atau nama produk di mapping',
-    required: true,
-  },
-  {
-    name: 'qty',
-    note: 'Jumlah barang terjual (bilangan bulat > 0)',
-    required: true,
-  },
-  {
-    name: 'harga_satuan',
-    note: 'Harga jual per unit (Contoh: 310000)',
-    required: true,
-  },
-  {
-    name: 'no_pesanan',
-    note: 'Nomor order / nota (otomatis jika kosong)',
-    required: false,
-  },
-  {
-    name: 'diskon',
-    note: 'Potongan harga dalam Rupiah (default 0)',
-    required: false,
-  },
+  { name: 'Penjualan Offline', note: 'Tanggal, No. Nota, Nama Produk di Nota, Qty, Harga Satuan, Diskon, Subtotal, Catatan. Semua header wajib ada.', required: true },
+  { name: 'Penjualan Online', note: 'Semua 27 header template wajib ada. Pilih marketplace dan bulan laporan; tanggal pesanan boleh berada di bulan sebelumnya.', required: true },
 ];
 
 export const IMPORT_STATUS_STYLES = {

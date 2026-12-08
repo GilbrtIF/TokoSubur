@@ -18,6 +18,11 @@ function SalesImportTab({ onClose, onSave }) {
     error,
     loading,
     dragging,
+    channels,
+    kanal,
+    setKanal,
+    month,
+    setMonth,
     setDragging,
     chooseFile,
     removeFile,
@@ -42,6 +47,11 @@ function SalesImportTab({ onClose, onSave }) {
               onDraggingChange={setDragging}
               onChooseFile={chooseFile}
               onRemoveFile={removeFile}
+              channels={channels}
+              kanal={kanal}
+              onKanalChange={setKanal}
+              month={month}
+              onMonthChange={setMonth}
             />
 
             <SalesImportColumnGuide />

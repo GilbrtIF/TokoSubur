@@ -23,28 +23,23 @@ const ALLOWED = ['.csv', '.xlsx', '.xls'];
 
 const COLUMN_GUIDE = [
   {
-    col: 'tanggal',
-    desc: 'Format YYYY-MM-DD (Contoh: 2026-10-31)',
+    col: 'Masuk Keluar',
+    desc: 'Tanggal, SKU, Jenis, Qty, Harga Beli Satuan, Supplier, Keterangan. Semua header wajib ada.',
     required: true,
   },
   {
-    col: 'sku',
-    desc: 'Kode SKU terdaftar (Contoh: PUP-URE-001)',
+    col: 'Jenis',
+    desc: 'RESTOK, RETUR PEMBELI, atau RUSAK/KADALUARSA.',
     required: true,
   },
   {
-    col: 'jenis',
-    desc: 'Restok, Retur, Rusak, atau Penyesuaian',
+    col: 'RESTOK',
+    desc: 'Harga Beli Satuan dan Supplier wajib diisi. Qty induk boleh ditulis, misalnya 1 karung.',
     required: true,
   },
   {
-    col: 'qty',
-    desc: 'Jumlah barang (Contoh: 50)',
-    required: true,
-  },
-  {
-    col: 'catatan',
-    desc: 'Catatan tambahan / nomor nota',
+    col: 'Pemecahan / Rakit Paket',
+    desc: 'Biarkan kosong pada impor ini; gunakan fitur mutasi stok untuk operasi tersebut.',
     required: false,
   },
 ];
@@ -597,7 +592,7 @@ function StockImportTab({ onClose, onSuccess }) {
                 {preview.totalRead} baris dibaca. Kolom wajib:
               </span>
 
-              {['tanggal', 'sku', 'jenis', 'qty'].map((column) => (
+              {['Tanggal', 'SKU', 'Jenis', 'Qty'].map((column) => (
                 <code
                   key={column}
                   className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700"
