@@ -6,7 +6,7 @@ const numClass = 'w-20 rounded-lg border border-gray-200 px-2 py-1.5 text-right 
 
 const toInput = (value) => (value === null || value === undefined ? '' : String(value));
 
-function ReorderRow({ item, onSave, isSaving, rowError }) {
+function ReorderRow({ item, onSave, isSaving, rowError, mobile = false }) {
   const [draft, setDraft] = useState({
     stokMinimumManual: toInput(item.stokMinimumManual),
     titikPesanUlang: toInput(item.titikPesanUlang),
@@ -33,6 +33,32 @@ function ReorderRow({ item, onSave, isSaving, rowError }) {
     if (Object.keys(fields).length === 0) return;
     onSave(item.sku, fields);
   };
+
+  if (mobile) {
+    const fields = [
+      { key: 'stokMinimumManual', label: 'Min. manual', placeholder: 'Otomatis' },
+      { key: 'titikPesanUlang', label: 'Titik pesan' },
+      { key: 'stokPengaman', label: 'Stok pengaman' },
+      { key: 'leadTimeHari', label: 'Lead time (hari)', max: 365 },
+    ];
+    return <article className="min-w-0 rounded-xl border border-gray-100 bg-[#FAF9F6] p-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0"><p className="break-words text-sm font-semibold text-gray-900">{item.nama}</p><p className="font-mono text-[11px] text-gray-500">{item.sku}</p></div>
+        <span className="shrink-0 text-right text-xs text-gray-600">Stok<br /><strong>{item.stokSaatIni} {item.satuanStok}</strong></span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {fields.map(({ key, label, placeholder, max }) => <label key={key} className="min-w-0 text-[11px] font-medium text-gray-600">{label}
+          <input type="number" min="0" max={max} step="1" placeholder={placeholder} value={draft[key]} onChange={setField(key)} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-gray-200 bg-white px-3 text-right text-base text-gray-900" />
+        </label>)}
+      </div>
+      {item.sumberLeadTime && <p className="mt-1 text-[10px] text-gray-500">Sumber lead time: {item.sumberLeadTime}</p>}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-200 pt-3">
+        <span className="text-xs text-gray-600">Ambang efektif: <strong>{item.ambangEfektif}</strong></span>
+        <button type="button" disabled={!dirty || isSaving} onClick={handleSave} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-black px-4 text-xs font-medium text-white disabled:bg-gray-300">{isSaving ? '...' : <Check size={14} />} Simpan</button>
+      </div>
+      {rowError && <p role="alert" className="mt-2 text-xs text-red-600">{rowError}</p>}
+    </article>;
+  }
 
   return (
     <>
@@ -87,6 +113,7 @@ ReorderRow.propTypes = {
   onSave: PropTypes.func.isRequired,
   isSaving: PropTypes.bool,
   rowError: PropTypes.string,
+  mobile: PropTypes.bool,
 };
 
 export default ReorderRow;

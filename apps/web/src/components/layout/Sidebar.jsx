@@ -1,4 +1,4 @@
-import { LayoutGrid, Box, CreditCard, TrendingUp, Sparkles, Settings, MoreHorizontal } from 'lucide-react';
+import { LayoutGrid, Box, CreditCard, TrendingUp, Sparkles, LogOut, MoreHorizontal } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import logo from '../../assets/suburonline-logo.png';
@@ -15,7 +15,7 @@ const groups = [
 
 function Sidebar() {
   const { pathname } = useLocation();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const name = user?.name || 'Fauzi';
   return <aside className="fixed left-0 top-0 flex h-dvh w-52 flex-col border-r border-[#ECEBE7] bg-white p-3.5">
     <Link to="/dashboard" className="mb-7 mt-1 flex items-center gap-2 px-1">
@@ -32,7 +32,7 @@ function Sidebar() {
       })}</div>
     </section>)}</div>
     <div className="border-t border-[#F0EFEB] pt-2">
-      <Link to="/settings" className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[11px] text-[#68665F] hover:bg-[#F7F6F2]"><Settings size={15} className="text-[#8A887F]"/>Settings</Link>
+      <button type="button" onClick={logout} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[11px] text-[#68665F] hover:bg-[#F7F6F2]"><LogOut size={15} className="text-[#8A887F]"/>Keluar</button>
       <div className="mt-2 flex items-center gap-2 rounded-xl border border-[#ECEBE7] bg-[#FAF9F6] p-2">
         <span className="grid h-6 w-6 place-items-center rounded-md bg-[#DDF28A] text-[9px] font-bold">{name.slice(0,2).toUpperCase()}</span>
         <span className="flex-1 truncate text-[10px] font-semibold">{name}</span><button aria-label="Opsi profil" className="text-[#88867F]"><MoreHorizontal size={15}/></button>

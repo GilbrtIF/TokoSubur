@@ -37,7 +37,15 @@ function ProcessingRunTable({ runs, isLoading }) {
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="space-y-3 p-3 md:hidden">
+        {isLoading ? <p className="py-8 text-center text-sm text-gray-400">Memuat data processing...</p>
+          : runs.length === 0 ? <div className="py-8 text-center"><FileArchive className="mx-auto mb-3 text-gray-300" size={32} /><p className="font-medium text-gray-700">Belum ada processing run</p><p className="mt-1 text-xs text-gray-400">Unggah berkas ZIP untuk memulai pemrosesan data.</p></div>
+            : runs.map((run) => <article key={run.runId} className="min-w-0 rounded-xl border border-gray-100 bg-[#FAF9F6] p-3">
+              <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-semibold text-gray-900">{run.sourceFilename || 'Tanpa nama berkas'}</p><p className="mt-1 break-all font-mono text-[10px] text-gray-500">{run.runId}</p></div><div className="shrink-0"><ProcessingStatusBadge status={run.status} /></div></div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-gray-200 pt-3 text-xs"><div><dt className="text-gray-500">Ukuran</dt><dd className="font-medium text-gray-800">{formatFileSize(run.sourceSizeBytes)}</dd></div><div><dt className="text-gray-500">Diunggah oleh</dt><dd className="break-words font-medium text-gray-800">{run.requestedBy || '-'}</dd></div><div><dt className="text-gray-500">Tanggal</dt><dd className="font-medium text-gray-800">{formatDate(run.createdAt)}</dd></div><div><dt className="text-gray-500">Artefak</dt><dd className="font-medium text-gray-800">{run.artifactsPersisted ? 'Tersimpan' : 'Belum tersedia'}</dd></div></dl>
+            </article>)}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[850px] text-left text-sm">
           <thead className="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
             <tr>

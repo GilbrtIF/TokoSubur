@@ -8,7 +8,6 @@ import StockHistoryPage from './pages/StockHistoryPage';
 import TransactionsPage from './pages/TransactionsPage';
 import SalesAnalyticsPage from './pages/SalesAnalyticsPage';
 /*import AIAgentsPage from './pages/AIAgentsPage';*/
-import SettingsPage from './pages/SettingsPage';
 import DataProcessingPage from './pages/DataProcessingPage';
 import ComingSoonPage from './pages/ComingSoonPage';
 
@@ -43,7 +42,6 @@ function AppSubur() {
               />
             }
           />
-          <Route path="/settings" element={<SettingsPage />} />
         </Route>
       )}
 
