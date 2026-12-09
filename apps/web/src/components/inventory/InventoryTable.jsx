@@ -22,7 +22,7 @@ function InventoryTable({ data }) {
             <tr>
               <th className="px-6 py-4">Nama Produk</th>
               <th className="px-4 py-4 text-center">Stok Sistem</th>
-              <th className="px-4 py-4 text-center">Safety Stock</th>
+              <th title="Ambang pemesanan: stok minimum manual, lalu titik pesan ulang, lalu stok pengaman." className="max-w-36 px-4 py-4 text-center leading-tight">Batas Ambang</th>
               <th className="px-4 py-4 text-center">Stok Fisik</th>
               <th className="px-4 py-4 text-center">Selisih Opname</th>
               <th className="px-4 py-4 text-center">Stok Cukup</th>
@@ -42,7 +42,7 @@ function InventoryTable({ data }) {
                     </p>
                   </td>
                   <td className="px-4 py-4 text-center">{item.systemStock}</td>
-                  <td className="px-4 py-4 text-center">{item.safetyStock}</td>
+                  <td className="px-4 py-4 text-center">{item.reorderPoint}</td>
                   <td className="px-4 py-4 text-center">{item.physicalStock}</td>
                   <td
                     className={`px-4 py-4 text-center font-medium ${
@@ -65,29 +65,29 @@ function InventoryTable({ data }) {
       </div>
 
       {/* ================= Tampilan Mobile (Card List) ================= */}
-      <div className="flex flex-col gap-3 bg-[#FAF9F6] p-4 md:hidden">
+      <div className="flex flex-col gap-3 bg-[#FAF9F6] p-2 sm:p-4 md:hidden">
         {data.map((item) => {
           const isNegativeDiff = typeof item.diff === 'number' && item.diff < 0;
 
           return (
             <div 
               key={item.id} 
-              className="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
+              className="flex min-w-0 flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm sm:p-4"
             >
               {/* Header Card: Nama, SKU & Status */}
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-base font-bold text-gray-900">{item.name}</p>
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-bold text-gray-900 sm:text-base">{item.name}</p>
                   <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-gray-400">
                     {item.id}
                   </p>
                 </div>
-                <StatusBadge status={item.status} />
+                <div className="shrink-0"><StatusBadge status={item.status} /></div>
               </div>
 
-              {/* Body Card: Grid 5 Kolom */}
-              <div className="grid grid-cols-5 gap-2">
-                <div>
+              {/* Ringkasan stok tetap terbaca pada layar sempit. */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Stok Sistem</p>
                   <p className="text-sm font-bold text-gray-900">
                     {item.systemStock}{' '}
@@ -97,15 +97,15 @@ function InventoryTable({ data }) {
                     </span>
                   </p>
                 </div>
-                <div>
-                  <p className="mb-1 text-[10px] text-gray-400">Safety Stock</p>
-                  <p className="text-sm font-bold text-gray-900">{item.safetyStock}</p>
+                <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
+                  <p className="mb-1 text-[10px] leading-tight text-gray-500">Batas Ambang</p>
+                  <p className="text-sm font-bold text-gray-900">{item.reorderPoint}</p>
                 </div>
-                <div>
+                <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Stok Fisik</p>
                   <p className="text-sm font-bold text-gray-900">{item.physicalStock}</p>
                 </div>
-                <div>
+                <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Selisih</p>
                   <p
                     className={`text-sm font-bold ${
@@ -115,7 +115,7 @@ function InventoryTable({ data }) {
                     {item.diff}
                   </p>
                 </div>
-                <div>
+                <div className="col-span-2 min-w-0 rounded-lg bg-[#FAF9F6] p-2 sm:col-span-1">
                   <p className="mb-1 text-[10px] text-gray-400">Stok Cukup</p>
                   <p className="text-sm font-bold text-gray-900">
                     {item.daysLeft !== null && item.daysLeft !== undefined ? item.daysLeft : '-'}{' '}

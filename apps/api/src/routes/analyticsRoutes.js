@@ -1,6 +1,7 @@
 const express = require('express');
 const analyticsController = require('../controllers/analyticsController');
 const { authGuard } = require('../middleware/authMiddleware');
+const { uploadSingleFile } = require('../middleware/uploadMiddleware');
 
 const router = express.Router();
 
@@ -25,5 +26,8 @@ router.get(
   authGuard,
   analyticsController.getMarketplaceMetrics
 );
+router.get('/marketplace-metrics/analytics', authGuard, analyticsController.getMarketplaceAnalytics);
+router.post('/marketplace-metrics/import/preview', authGuard, uploadSingleFile, analyticsController.previewMarketplaceImport);
+router.post('/marketplace-metrics/import/commit', authGuard, uploadSingleFile, analyticsController.commitMarketplaceImport);
 
 module.exports = router;

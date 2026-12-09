@@ -21,7 +21,7 @@ function LowConversionCard({ median, rows }) {
         kembali foto, deskripsi, dan harga tayangnya.
       </p>
 
-      <div className="mt-4 overflow-x-auto">
+      {rows.length === 0 ? <p className="mt-4 rounded-xl bg-gray-50 p-4 text-xs text-gray-500">Belum ada produk dengan konversi di bawah median pada periode ini.</p> : <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[440px] text-left text-xs">
           <thead>
             <tr className="text-[9px] font-bold uppercase tracking-wider text-gray-400">
@@ -53,8 +53,9 @@ function LowConversionCard({ median, rows }) {
           </tbody>
         </table>
       </div>
+      }
 
-      <div className="mt-3 flex items-center justify-between text-[10px] text-gray-400">
+      {rows.length > 0 && <div className="mt-3 flex items-center justify-between text-[10px] text-gray-400">
         <span>
           Menampilkan {start + 1}–{start + visible.length} dari {rows.length} SKU
         </span>
@@ -78,7 +79,7 @@ function LowConversionCard({ median, rows }) {
             <ChevronRight size={13} />
           </button>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
