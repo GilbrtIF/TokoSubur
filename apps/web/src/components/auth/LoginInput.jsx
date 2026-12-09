@@ -29,7 +29,7 @@ function LoginInput({ onLogin, submitting }) {
             value={username}
             onChange={onUsernameChange}
             required
-            className="w-full bg-[#F3F4F6] text-gray-700 text-sm rounded-xl px-4 py-3.5 outline-none focus:ring-2 focus:ring-[#C6F25E] transition-all placeholder:text-gray-400"
+            className="w-full bg-[#F3F4F6] text-gray-700 text-base sm:text-sm rounded-xl px-4 py-3.5 outline-none focus:ring-2 focus:ring-[#C6F25E] transition-all placeholder:text-gray-400"
           />
           <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
             <User className="w-5 h-5 text-gray-400" />
@@ -49,14 +49,14 @@ function LoginInput({ onLogin, submitting }) {
             value={password}
             onChange={onPasswordChange}
             required
-            className="w-full bg-[#F3F4F6] text-gray-700 text-sm rounded-xl px-4 py-3.5 outline-none focus:ring-2 focus:ring-[#C6F25E] transition-all placeholder:text-gray-400 tracking-widest"
+            className="w-full bg-[#F3F4F6] text-gray-700 text-base sm:text-sm rounded-xl px-4 py-3.5 outline-none focus:ring-2 focus:ring-[#C6F25E] transition-all placeholder:text-gray-400 tracking-widest"
           />
           
           {/* Tombol Ikon Mata */}
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors focus:outline-none"
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-gray-400 hover:text-gray-600 transition-colors focus:outline-none"
             aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
           >
             {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}

@@ -89,8 +89,18 @@ function SettingsPage() {
           </div>
         ) : items.length === 0 ? (
           <p className="py-10 text-center text-sm text-gray-400">Tidak ada produk yang cocok.</p>
-        ) : (
-          <div className="overflow-x-auto">
+        ) : (<>
+          <div className="space-y-3 lg:hidden">
+            {items.map((item) => <ReorderRow
+              key={`mobile-${item.sku}-${item.diperbaruiPada ?? ''}`}
+              item={item}
+              mobile
+              isSaving={mutation.isPending && mutation.variables?.sku === item.sku}
+              rowError={rowErrors[item.sku]}
+              onSave={(sku, fields) => mutation.mutate({ sku, fields })}
+            />)}
+          </div>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[820px] text-sm">
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wider text-gray-400">
@@ -118,6 +128,7 @@ function SettingsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {meta.total > 0 && (

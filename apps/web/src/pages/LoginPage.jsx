@@ -27,8 +27,8 @@ function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-4 font-sans">
-      <div className="w-full max-w-md bg-white rounded-[32px] p-8 md:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+    <div className="flex min-h-dvh items-center justify-center bg-[#FAF9F6] p-3 font-sans sm:p-4">
+      <div className="w-full max-w-md rounded-[24px] bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:rounded-[32px] sm:p-8 md:p-10">
         
         {/* Logo dan Judul */}
         <div className="flex items-center gap-2 mb-8">

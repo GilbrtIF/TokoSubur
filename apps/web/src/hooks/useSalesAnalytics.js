@@ -1,10 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { fetchSalesAnalytics } from '../services/salesAnalyticsService';
 
-export function useSalesAnalytics(periodKey) {
+export function useSalesAnalytics(range) {
   return useQuery({
-    queryKey: ['sales-analytics', periodKey],
-    queryFn: () => fetchSalesAnalytics(periodKey),
-    placeholderData: keepPreviousData,
+    queryKey: ['sales-analytics', range.from, range.to],
+    queryFn: () => fetchSalesAnalytics(range),
   });
 }

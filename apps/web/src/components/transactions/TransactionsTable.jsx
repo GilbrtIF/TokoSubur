@@ -329,8 +329,8 @@ function TransactionsTable({
           />
           <div role="dialog" aria-modal="true" aria-label="Detail transaksi" className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <div className="flex items-center justify-between gap-3 border-b border-gray-100 p-4 sm:p-5">
-              <div>
-                <h3 className="font-mono text-base font-bold text-gray-900">
+              <div className="min-w-0">
+                <h3 className="break-all font-mono text-sm font-bold text-gray-900 sm:text-base">
                   {selectedDetail.transactionId}
                 </h3>
                 <p className="text-xs text-gray-500">
@@ -341,13 +341,19 @@ function TransactionsTable({
                 type="button"
                 onClick={() => setSelectedDetail(null)}
                 aria-label="Tutup detail transaksi"
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100"
               >
                 <X size={18} />
               </button>
             </div>
-            <div className="flex-1 overflow-auto p-4 sm:p-5">
-              <div className="overflow-x-auto">
+            <div className="flex-1 overflow-auto p-3 sm:p-5">
+              <div className="space-y-2 sm:hidden">
+                {(selectedDetail.items || []).map((item) => <article key={item.itemId} className="min-w-0 rounded-xl border border-gray-100 bg-[#FAF9F6] p-3 text-xs">
+                  <p className="break-words font-semibold text-gray-900">{item.namaProduk}</p><p className="mt-0.5 break-all font-mono text-[10px] text-gray-500">{item.sku}</p>
+                  <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-gray-200 pt-3"><div><dt className="text-gray-500">Qty</dt><dd className="font-medium">{item.qty} {item.satuanStok}</dd></div><div><dt className="text-gray-500">Harga</dt><dd className="font-medium">{formatRupiah(item.hargaSatuan)}</dd></div><div><dt className="text-gray-500">Diskon</dt><dd className="font-medium">{formatRupiah(item.diskonRp)}</dd></div><div><dt className="text-gray-500">Subtotal</dt><dd className="font-semibold text-gray-900">{formatRupiah(item.revenue)}</dd></div></dl>
+                </article>)}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[520px] text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 text-left text-xs text-gray-400">
@@ -379,7 +385,7 @@ function TransactionsTable({
               </table>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-[#FAF9F6] px-4 py-3 text-sm sm:px-5">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-gray-100 bg-[#FAF9F6] px-4 py-3 text-sm sm:px-5">
               <span className="text-gray-500">Total Pendapatan</span>
               <span className="font-bold text-gray-900">
                 {formatRupiah(selectedDetail.totalRevenue)}
