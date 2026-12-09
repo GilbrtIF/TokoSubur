@@ -96,18 +96,18 @@ function TransactionsPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="grid w-full grid-cols-1 gap-2 min-[390px]:grid-cols-2 md:flex md:w-auto md:items-center md:gap-3">
           <button
             type="button"
             onClick={() => setModalTab('manual')}
-            className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 sm:text-sm md:px-4"
           >
             <PenLine size={16} /> Input Nota Manual
           </button>
           <button
             type="button"
             onClick={() => setModalTab('import')}
-            className="flex items-center gap-2 rounded-lg bg-[#C6F25E] px-4 py-2 text-sm font-medium text-black hover:bg-[#b5e04c]"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#C6F25E] px-3 py-2 text-xs font-medium text-black hover:bg-[#b5e04c] sm:text-sm md:px-4"
           >
             <Upload size={16} /> Import Sales Report
           </button>

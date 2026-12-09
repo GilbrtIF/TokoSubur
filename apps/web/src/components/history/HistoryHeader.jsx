@@ -24,7 +24,7 @@ function HistoryHeader() {
 
         <Link
           to="/inventory"
-          className="flex w-max items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          className="flex min-h-11 w-fit max-w-full items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
         >
           <ArrowLeft size={16} /> Kembali ke Manajemen Stok
         </Link>

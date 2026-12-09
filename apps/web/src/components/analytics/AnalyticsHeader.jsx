@@ -1,7 +1,8 @@
 import PropTypes from 'prop-types';
-import { Calendar, ChevronDown, Download } from 'lucide-react';
+import { Upload } from 'lucide-react';
+import MonthCalendarPicker from '../ui/MonthCalendarPicker';
 
-function AnalyticsHeader({ periods, periodKey, onPeriodChange, onExport }) {
+function AnalyticsHeader({ range, onPeriodChange, onImport }) {
   return (
     <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
@@ -9,36 +10,19 @@ function AnalyticsHeader({ periods, periodKey, onPeriodChange, onExport }) {
         <p className="mt-1 text-xs text-gray-500">
           Pantau tren penjualan dan evaluasi performa perkembangan omzet secara real-time.
         </p>
-        <p className="mt-0.5 text-xs text-red-600">Catatan: Data yang ditampilkan adalah data dummy.</p>
       </div>
 
-      <div className="flex items-center gap-2">
-        <label className="relative block">
-          <span className="sr-only">Rentang tanggal</span>
-          <Calendar size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <select
-            value={periodKey}
-            onChange={(event) => onPeriodChange(event.target.value)}
-            data-testid="period-select"
-            className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-8 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F25E]"
-          >
-            {periods.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-        </label>
+      <div className="flex min-w-0 flex-col gap-2 min-[390px]:flex-row min-[390px]:items-center">
+        <MonthCalendarPicker mode="range" value={range} onChange={onPeriodChange} minMonths={3} panelAlign="md" />
 
         <button
           type="button"
-          onClick={onExport}
-          data-testid="export-button"
-          className="inline-flex items-center gap-1.5 rounded-full bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F25E]"
+          onClick={onImport}
+          data-testid="import-metrics-button"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F25E]"
         >
-          <Download size={13} />
-          Export
+          <Upload size={13} />
+          Import Metrik
         </button>
       </div>
     </header>
@@ -46,10 +30,9 @@ function AnalyticsHeader({ periods, periodKey, onPeriodChange, onExport }) {
 }
 
 AnalyticsHeader.propTypes = {
-  periods: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string, label: PropTypes.string })).isRequired,
-  periodKey: PropTypes.string.isRequired,
+  range: PropTypes.shape({ from: PropTypes.string, to: PropTypes.string }).isRequired,
   onPeriodChange: PropTypes.func.isRequired,
-  onExport: PropTypes.func.isRequired,
+  onImport: PropTypes.func.isRequired,
 };
 
 export default AnalyticsHeader;

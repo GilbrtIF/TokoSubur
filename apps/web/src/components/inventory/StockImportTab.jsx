@@ -762,7 +762,16 @@ function StockImportTab({ onClose, onSuccess }) {
 
             {/* PREVIEW TABLE */}
 
-            <div className="overflow-x-auto rounded-xl border border-gray-100">
+            <div className="space-y-2 sm:hidden">
+              {preview.rows.map((row, index) => {
+                const { cls, Icon } = RESULT_STYLE[row.status];
+                return <article key={`${row.sku}-${index}`} className={`min-w-0 rounded-xl border border-gray-100 p-3 text-xs ${row.status === 'duplicate' ? 'bg-gray-50 opacity-60' : 'bg-white'}`}>
+                  <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-gray-900">{row.name}</p><p className="mt-0.5 break-all font-mono text-[10px] text-gray-500">{row.sku}</p></div><span className="shrink-0 text-gray-500">{row.date}</span></div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3"><span className="font-medium text-gray-700">{row.type} · {row.qty}</span><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-semibold ${cls}`}><Icon size={13} />{row.message}</span></div>
+                </article>;
+              })}
+            </div>
+            <div className="hidden overflow-x-auto rounded-xl border border-gray-100 sm:block">
               <table className="w-full min-w-[600px] text-left text-xs">
                 <thead>
                   <tr className="bg-[#FAF9F6] text-[11px] uppercase tracking-wider text-gray-400">

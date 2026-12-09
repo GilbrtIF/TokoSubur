@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useQueryClient } from '@tanstack/react-query';
 import { AuthContext } from './auth-context';
 import { AUTH_EXPIRED_EVENT } from '../services/api';
 import { getMeService } from '../services/authService';
@@ -20,6 +21,7 @@ const readStoredUser = () => {
 };
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
   const [token, setToken] = useState(
     () => localStorage.getItem('accessToken') || null,
   );
@@ -43,7 +45,8 @@ export function AuthProvider({ children }) {
     setUser(null);
     localStorage.removeItem('accessToken');
     localStorage.removeItem('userData');
-  }, []);
+    queryClient.clear();
+  }, [queryClient]);
 
   // Back-End menolak token (401) -> api.js sudah menghapus storage, sinkronkan state.
   useEffect(() => {
@@ -67,7 +70,7 @@ export function AuthProvider({ children }) {
 
     getMeService()
       .then((freshUser) => {
-        if (cancelled) return;
+        if (cancelled || !localStorage.getItem('accessToken')) return;
         setUser(freshUser);
         localStorage.setItem('userData', JSON.stringify(freshUser));
       })

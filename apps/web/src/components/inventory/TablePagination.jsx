@@ -21,22 +21,25 @@ function TablePagination({ page, limit, total, currentCount, onPageChange, label
   const pages = buildPages(safePage, totalPages);
 
   return (
-    <div className="mt-6 flex flex-col items-center justify-between px-2 text-sm text-gray-500 md:flex-row">
+    <div className="mt-6 flex min-w-0 flex-col items-center justify-between gap-3 px-1 text-sm text-gray-500 sm:px-2 md:flex-row">
       <p>
         Showing <span className="font-medium text-gray-900">{start}-{end}</span> of{' '}
         <span className="font-medium text-gray-900">{total}</span> {label}
       </p>
 
-      <div className="mt-4 flex items-center gap-2 md:mt-0">
+      <div className="flex max-w-full items-center gap-2">
         <button
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="rounded-lg border border-gray-200 bg-white px-4 py-2 hover:bg-gray-50 disabled:opacity-50"
+          aria-label="Halaman sebelumnya"
+          className="min-h-11 rounded-lg border border-gray-200 bg-white px-3 py-2 hover:bg-gray-50 disabled:opacity-50"
         >
-          Previous
+          <span className="sm:hidden">‹</span><span className="hidden sm:inline">Previous</span>
         </button>
 
+        <span className="min-w-16 text-center text-xs sm:hidden">{safePage} / {totalPages}</span>
+        <div className="hidden items-center gap-1 sm:flex">
         {pages.map((item, idx) =>
           item === '...' ? (
             <span key={`ellipsis-${idx}`} className="px-2">
@@ -47,7 +50,7 @@ function TablePagination({ page, limit, total, currentCount, onPageChange, label
               key={item}
               type="button"
               onClick={() => onPageChange(item)}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg font-medium ${
+              className={`flex h-10 min-w-10 items-center justify-center rounded-lg font-medium ${
                 item === safePage ? 'bg-black text-white' : 'hover:bg-gray-100'
               }`}
             >
@@ -55,14 +58,16 @@ function TablePagination({ page, limit, total, currentCount, onPageChange, label
             </button>
           )
         )}
+        </div>
 
         <button
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="rounded-lg border border-gray-200 bg-white px-4 py-2 hover:bg-gray-50 disabled:opacity-50"
+          aria-label="Halaman berikutnya"
+          className="min-h-11 rounded-lg border border-gray-200 bg-white px-3 py-2 hover:bg-gray-50 disabled:opacity-50"
         >
-          Next
+          <span className="sm:hidden">›</span><span className="hidden sm:inline">Next</span>
         </button>
       </div>
     </div>

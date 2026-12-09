@@ -34,7 +34,7 @@ function MarketplacePerformanceCard({ marketplace }) {
         <StatBox label="Pesanan" value={formatNumberId(pesanan)} caption={`Konversi ${formatPercent(konversi, 2)}`} />
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      {rows.length === 0 ? <p className="mt-4 rounded-xl bg-gray-50 p-4 text-xs text-gray-500">Belum ada metrik marketplace pada periode ini.</p> : <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[420px] text-left text-xs">
           <thead>
             <tr className="text-[9px] font-bold uppercase tracking-wider text-gray-400">
@@ -63,7 +63,7 @@ function MarketplacePerformanceCard({ marketplace }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       <p className="mt-3 text-[10px] text-gray-400">CTR = klik / impresi · Konversi = pesanan / klik</p>
     </section>

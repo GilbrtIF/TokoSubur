@@ -64,8 +64,34 @@ const parseCsvBuffer = (buffer) =>
       );
   });
 
-const parseExcelBuffer = (buffer) => {
-  const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: false });
+const parseExcelBuffer = (buffer, { allSheets = false } = {}) => {
+  let workbook;
+  try {
+    workbook = XLSX.read(buffer, { type: 'buffer', cellDates: false });
+  } catch (error) {
+    throw new InvariantError(`Berkas Excel tidak dapat dibaca: ${error.message}`);
+  }
+
+  if (allSheets) {
+    const rows = [];
+    const headers = new Set();
+    workbook.SheetNames.forEach((sheetName) => {
+      const worksheet = workbook.Sheets[sheetName];
+      const grid = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', blankrows: false });
+      const headerIndex = grid.findIndex((cells) => cells.some((cell) => normalizeHeader(cell) === 'kanal'));
+      if (headerIndex < 0) throw new InvariantError(`Header Kanal tidak ditemukan pada sheet ${sheetName}`);
+      const names = grid[headerIndex].map(normalizeHeader);
+      names.forEach((name) => headers.add(name));
+      grid.slice(headerIndex + 1).forEach((cells, index) => {
+        if (cells.every((cell) => cell === '' || cell === null)) return;
+        const row = { sourceSheet: sheetName, sourceRowNumber: headerIndex + index + 2 };
+        names.forEach((name, column) => { if (name) row[name] = cells[column]; });
+        rows.push(row);
+      });
+    });
+    return { headers: [...headers], rows };
+  }
+
   const firstSheetName = workbook.SheetNames[0];
 
   if (!firstSheetName) {
@@ -91,7 +117,7 @@ const parseExcelBuffer = (buffer) => {
  */
 const parseTabularFile = async (
   file,
-  { requiredColumns = [], aliases = {} } = {}
+  { requiredColumns = [], aliases = {}, allSheets = false } = {}
 ) => {
   if (!file || !file.buffer) {
     throw new InvariantError('Berkas wajib diunggah pada field file');
@@ -101,7 +127,7 @@ const parseTabularFile = async (
   const parsed =
     ext === '.csv'
       ? await parseCsvBuffer(file.buffer)
-      : parseExcelBuffer(file.buffer);
+      : parseExcelBuffer(file.buffer, { allSheets });
 
   if (parsed.rows.length === 0) {
     throw new InvariantError('Berkas kosong atau tidak memiliki baris data');
@@ -127,7 +153,7 @@ const parseTabularFile = async (
     .filter(([, source]) => source !== null);
 
   return parsed.rows.map((row, index) => {
-    const result = { rowNumber: index + 2 };
+    const result = { rowNumber: row.sourceRowNumber === undefined ? index + 2 : row.sourceRowNumber, sheet: row.sourceSheet === undefined ? null : row.sourceSheet };
     columnMap.forEach(([canonical, source]) => {
       result[canonical] = row[source];
     });

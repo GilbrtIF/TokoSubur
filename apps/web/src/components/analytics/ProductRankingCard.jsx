@@ -39,7 +39,7 @@ function ProductRankingCard({ ranking }) {
     <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6" data-testid="ranking-card">
       <h2 className="font-bold text-gray-900">Peringkat produk</h2>
       <p className="mt-1 max-w-2xl text-xs text-gray-500">
-        Urutan semua produk dari yang omzetnya paling besar sampai paling kecil pada rentang yang dipilih. Gunakan
+        Urutan produk dengan omzet tertinggi pada rentang yang dipilih. Gunakan
         pencarian untuk mengetahui posisi satu produk.
       </p>
 
@@ -52,11 +52,17 @@ function ProductRankingCard({ ranking }) {
           onChange={handleSearch}
           placeholder="Cari nama produk atau SKU..."
           data-testid="ranking-search"
-          className="w-full rounded-full border border-gray-200 bg-gray-50 py-2 pl-9 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F25E]"
+          className="min-h-11 w-full rounded-full border border-gray-200 bg-gray-50 py-2 pl-9 pr-4 text-sm text-gray-700 placeholder:text-gray-400 focus:border-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F25E]"
         />
       </label>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4 space-y-2 md:hidden">
+        {visible.length === 0 ? <p className="py-8 text-center text-xs text-gray-400">Tidak ada produk yang cocok dengan pencarian.</p> : visible.map((row) => <article key={row.sku} className="min-w-0 rounded-xl border border-gray-100 bg-gray-50 p-3 text-xs">
+          <div className="flex min-w-0 items-start gap-2"><span className="shrink-0 font-bold text-gray-900">#{row.rank}</span><div className="min-w-0 flex-1"><p className="break-words font-semibold text-gray-900">{row.name}</p><p className="mt-0.5 break-all text-[10px] text-gray-400">{row.sku} · {row.category}</p></div><Shift value={row.shift} /></div>
+          <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3"><div><dt className="text-gray-500">Unit</dt><dd className="font-semibold text-gray-900">{formatNumberId(row.units)}</dd></div><div><dt className="text-gray-500">Omzet</dt><dd className="break-words font-semibold text-gray-900">{formatRupiahShort(row.revenue)}</dd></div><div><dt className="text-gray-500">Kontribusi</dt><dd className="font-semibold text-gray-900">{formatPercent(row.contribution, 1)}</dd></div></dl>
+        </article>)}
+      </div>
+      <div className="mt-4 hidden overflow-x-auto md:block">
         <table className="w-full min-w-[620px] text-left text-xs">
           <thead>
             <tr className="text-[9px] font-bold uppercase tracking-wider text-gray-400">
@@ -110,11 +116,12 @@ function ProductRankingCard({ ranking }) {
             aria-label="Halaman sebelumnya"
             disabled={current === 1}
             onClick={() => setPage(current - 1)}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft size={13} />
           </button>
-          {buildPageList(current, totalPages).map((item, index) =>
+          <span className="min-w-12 text-center text-xs text-gray-500 sm:hidden">{current}/{totalPages}</span>
+          <span className="hidden items-center gap-1 sm:flex">{buildPageList(current, totalPages).map((item, index) =>
             item === '…' ? (
               <span key={`gap-${index}`} className="px-1 text-xs text-gray-400">
                 …
@@ -125,20 +132,20 @@ function ProductRankingCard({ ranking }) {
                 type="button"
                 aria-current={item === current ? 'page' : undefined}
                 onClick={() => setPage(item)}
-                className={`flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${
+                className={`flex h-10 min-w-10 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${
                   item === current ? 'bg-black text-white' : 'text-gray-500 hover:bg-gray-100'
                 }`}
               >
                 {item}
               </button>
             ),
-          )}
+          )}</span>
           <button
             type="button"
             aria-label="Halaman berikutnya"
             disabled={current === totalPages}
             onClick={() => setPage(current + 1)}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight size={13} />
           </button>

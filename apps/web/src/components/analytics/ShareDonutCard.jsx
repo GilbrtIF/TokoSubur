@@ -53,7 +53,7 @@ function ShareDonutCard({ title, subtitle, items, pctDigits = 0, centerValue, ce
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                 <span className="truncate font-medium text-gray-700">{item.name}</span>
               </span>
-              <span className="shrink-0 text-gray-500">
+              <span className="max-w-[55%] break-words text-right text-gray-500">
                 <span className="font-semibold text-gray-700">{formatPercent(item.pct, pctDigits)}</span>
                 {' · '}
                 {item.valueLabel}

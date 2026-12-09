@@ -68,10 +68,22 @@ const validateMarketplaceQuery = (query = {}) => {
   };
 };
 
+const validateMarketplaceAnalyticsQuery = (query = {}) => {
+  const { from, to } = parseDateRange(query);
+  if (!from || !to) throw new InvariantError('from dan to wajib diisi');
+  const [year, month] = to.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (!from.endsWith('-01') || to !== `${to.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`) {
+    throw new InvariantError('Pilih rentang bulan kalender penuh');
+  }
+  return { from, to };
+};
+
 module.exports = {
   validateDashboardQuery,
   validateSalesQuery,
   validateTopProductsQuery,
   validateExportQuery,
   validateMarketplaceQuery,
+  validateMarketplaceAnalyticsQuery,
 };

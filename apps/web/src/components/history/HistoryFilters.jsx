@@ -11,11 +11,9 @@ function HistoryFilters({ from, to, type, onFromChange, onToChange, onTypeChange
       {/* Rentang tanggal */}
       <div className="w-full md:w-1/3">
         <span className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-gray-500">Cari tanggal</span>
-        <div className="flex items-center gap-2 rounded-xl bg-[#FAF9F6] px-3 py-2 focus-within:ring-2 focus-within:ring-[#C6F25E]">
-          <Calendar className="shrink-0 text-gray-400" size={16} />
-          <input type="date" aria-label="Dari tanggal" value={from} max={to || undefined} onChange={(e) => onFromChange(e.target.value)} className={dateClass} />
-          <span className="text-gray-400">-</span>
-          <input type="date" aria-label="Sampai tanggal" value={to} min={from || undefined} onChange={(e) => onToChange(e.target.value)} className={dateClass} />
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex min-w-0 items-center gap-2 rounded-xl bg-[#FAF9F6] px-3 py-2 focus-within:ring-2 focus-within:ring-[#C6F25E]"><Calendar className="shrink-0 text-gray-400" size={16} /><span className="text-[10px] text-gray-500">Dari</span><input type="date" aria-label="Dari tanggal" value={from} max={to || undefined} onChange={(e) => onFromChange(e.target.value)} className={dateClass} /></label>
+          <label className="flex min-w-0 items-center gap-2 rounded-xl bg-[#FAF9F6] px-3 py-2 focus-within:ring-2 focus-within:ring-[#C6F25E]"><Calendar className="shrink-0 text-gray-400" size={16} /><span className="text-[10px] text-gray-500">Sampai</span><input type="date" aria-label="Sampai tanggal" value={to} min={from || undefined} onChange={(e) => onToChange(e.target.value)} className={dateClass} /></label>
         </div>
       </div>
 

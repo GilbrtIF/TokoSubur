@@ -24,7 +24,7 @@ function InventoryHeader({
   onOpnameClick,
 }) {
   const buttonClass =
-    'flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm';
+    'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center text-xs font-medium leading-tight transition-colors sm:px-4 sm:text-sm';
 
   return (
     <div className="mb-6">
@@ -35,7 +35,7 @@ function InventoryHeader({
       </div>
 
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div className="flex w-max items-center gap-2 rounded-full bg-[#F4F9E8] px-3 py-1.5 text-xs font-medium text-[#6B8E23]">
+        <div className="flex w-fit max-w-full items-center gap-2 rounded-full bg-[#F4F9E8] px-3 py-1.5 text-xs font-medium text-[#6B8E23]">
           <span className="h-2 w-2 rounded-full bg-[#6B8E23]" />
           Last updated: {formatLastUpdatedDate(lastUpdatedDate)}
         </div>

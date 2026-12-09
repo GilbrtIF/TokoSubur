@@ -1,10 +1,12 @@
 const analyticsService = require('../services/analyticsService');
+const marketplaceMetricsService = require('../services/marketplaceMetricsService');
 const {
   validateDashboardQuery,
   validateSalesQuery,
   validateTopProductsQuery,
   validateExportQuery,
   validateMarketplaceQuery,
+  validateMarketplaceAnalyticsQuery,
 } = require('../validators/analyticsValidator');
 
 const getDashboardSummary = async (req, res, next) => {
@@ -74,10 +76,34 @@ const getMarketplaceMetrics = async (req, res, next) => {
   }
 };
 
+const getMarketplaceAnalytics = async (req, res, next) => {
+  try {
+    const data = await marketplaceMetricsService.getAnalytics(validateMarketplaceAnalyticsQuery(req.query));
+    return res.status(200).json({ status: 'success', data });
+  } catch (error) { return next(error); }
+};
+
+const previewMarketplaceImport = async (req, res, next) => {
+  try {
+    const data = await marketplaceMetricsService.previewImport(req.file);
+    return res.status(200).json({ status: 'success', data });
+  } catch (error) { return next(error); }
+};
+
+const commitMarketplaceImport = async (req, res, next) => {
+  try {
+    const data = await marketplaceMetricsService.commitImport(req.file);
+    return res.status(200).json({ status: 'success', data });
+  } catch (error) { return next(error); }
+};
+
 module.exports = {
   getDashboardSummary,
   getSalesAnalytics,
   getTopProducts,
   exportSales,
   getMarketplaceMetrics,
+  getMarketplaceAnalytics,
+  previewMarketplaceImport,
+  commitMarketplaceImport,
 };

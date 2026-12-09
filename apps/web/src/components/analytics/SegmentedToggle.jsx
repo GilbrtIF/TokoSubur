@@ -12,7 +12,7 @@ function SegmentedToggle({ options, value, onChange, label }) {
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.key)}
-            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+            className={`min-h-10 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
               active ? 'bg-black text-white' : 'text-gray-400 hover:text-gray-700'
             }`}
           >
