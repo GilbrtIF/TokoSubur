@@ -30,6 +30,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
+.venv/
 venv/
 env/
 ENV/
@@ -38,11 +39,12 @@ ENV/
 .ruff_cache/
 .coverage
 htmlcov/
+.data-processing-work/
+.data-processing-work-*/
 
 # ===== ML Artifacts & Dataset =====
-# Jangan commit model yang berat atau data rahasia pemilik
-#apps/ml-service/artifacts/*
-!apps/ml-service/artifacts/.gitkeep
+# Artefak nhits.onnx ringan (1.3 MB) di apps/fastapi/artifacts/ diizinkan agar ikut ter-build Docker
+!apps/fastapi/artifacts/.gitkeep
 data/*
 !data/.gitkeep
 !data/README.md
@@ -78,6 +80,5 @@ node_modules/
 /apps/api_/
 /apps/api_.zip
 
-# Local Data Processing service & SSL certificates
-/apps/data-processing/
+# Local SSL certificates
 /apps/api/certs/supabase-root-ca.crt

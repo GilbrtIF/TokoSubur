@@ -2,7 +2,11 @@
  * Klien HTTP ke Python ML/AI Service (FastAPI).
  * Kontrak endpoint didokumentasikan di apps/api/docs/api-contract.md (bagian Integrasi ML Service).
  */
-const { mlServiceUrl, mlServiceTimeoutMs } = require('../config/env');
+const {
+  mlServiceUrl,
+  mlServiceTimeoutMs,
+  serviceApiKey,
+} = require('../config/env');
 const { ServiceUnavailableError } = require('../exceptions');
 
 const isConfigured = () => Boolean(mlServiceUrl);
@@ -23,7 +27,7 @@ const request = async (
   method,
   path,
   body,
-  { timeoutMs = mlServiceTimeoutMs } = {}
+  { timeoutMs = mlServiceTimeoutMs, headers = {} } = {}
 ) => {
   if (!isConfigured()) {
     throw new ServiceUnavailableError(
@@ -38,6 +42,7 @@ const request = async (
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -77,6 +82,31 @@ const request = async (
  */
 const chat = (payload) => request('POST', '/api/ai/chat', payload);
 
+const syncForecasts = (authOrPayload, options = {}) => {
+  const isStringAuth = typeof authOrPayload === 'string';
+  const authorization = isStringAuth ? authOrPayload : options.authorization;
+  const customPayload =
+    !isStringAuth && authOrPayload && typeof authOrPayload === 'object'
+      ? authOrPayload
+      : {};
+  const body = {
+    aktifkan: true,
+    ensure_horizon_days_from_today: 35,
+    ...customPayload,
+  };
+  const headers = {};
+  if (authorization) {
+    headers.Authorization = authorization;
+  }
+  if (serviceApiKey) {
+    headers['X-Service-Key'] = serviceApiKey;
+  }
+  return request('POST', '/api/forecasts/sync', body, {
+    timeoutMs: Math.max(mlServiceTimeoutMs, 300000),
+    headers,
+  });
+};
+
 const health = async () => {
   if (!isConfigured()) {
     return { configured: false, available: false };
@@ -92,5 +122,6 @@ const health = async () => {
 module.exports = {
   isConfigured,
   chat,
+  syncForecasts,
   health,
 };

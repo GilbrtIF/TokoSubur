@@ -1,5 +1,6 @@
 const forecastService = require('../services/forecastService');
 const validators = require('../validators/forecastValidator');
+const mlServiceClient = require('../integrations/mlServiceClient');
 
 const ok = (res, data, status = 200, extra = {}) =>
   res.status(status).json({ status: 'success', ...extra, data });
@@ -118,6 +119,19 @@ const exportTrainingDataset = async (req, res, next) => {
   }
 };
 
+const syncForecasts = async (req, res, next) => {
+  try {
+    const data = await mlServiceClient.syncForecasts(req.body || {}, {
+      authorization: req.headers.authorization,
+    });
+    return ok(res, data, 200, {
+      message: 'Prediksi model FastAPI berhasil disinkronkan',
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   getModels,
   getForecasts,
@@ -128,4 +142,5 @@ module.exports = {
   appendForecasts,
   activateModel,
   exportTrainingDataset,
+  syncForecasts,
 };

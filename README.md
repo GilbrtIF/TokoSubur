@@ -37,10 +37,9 @@ tokosubu/
 ├── apps/
 │   ├── web/                 # React + Vite (Front-End)
 │   ├── api/                 # Express + Node.js (Back-End)
-│   └── ml-service/          # Python + FastAPI (AI/DS)
+│   └── fastapi/             # Python + FastAPI Terpadu (Forecasting ONNX, AI Chat, Data Processing, & Analytics)
 │       ├── app/
-│       ├── artifacts/       # Tempat model .pkl (di-ignore)
-│       └── notebooks/       # Tempat file .ipynb DS (di-ignore)
+│       └── artifacts/       # Tempat model nhits.onnx & konfigurasi
 │
 ├── packages/
 │   └── contracts/           # File Markdown kontrak API
@@ -62,4 +61,4 @@ Front-End: Cukup fokus mengerjakan direktori apps/web/.
 
 Back-End: Cukup fokus mengerjakan direktori apps/api/.
 
-AI Engineer / Data Scientist: Cukup fokus mengerjakan direktori apps/ml-service/.
+AI Engineer / Data Scientist: Cukup fokus mengerjakan direktori apps/fastapi/.

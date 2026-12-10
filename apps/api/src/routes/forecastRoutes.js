@@ -15,6 +15,11 @@ router.get(
 );
 
 // Dipakai ML service (X-Service-Key) atau admin
+router.post(
+  '/sync',
+  serviceKeyOrRole('admin'),
+  forecastController.syncForecasts
+);
 router.get(
   '/training-dataset',
   serviceKeyOrRole('admin'),
