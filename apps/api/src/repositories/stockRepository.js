@@ -102,7 +102,14 @@ const findStocks = async ({ isSellable, status, search, limit, offset }) => {
   const offsetParam = `$${params.length}`;
 
   const query = `
-    ${STOCK_OVERVIEW_CTE}
+    ${STOCK_OVERVIEW_CTE},
+    paged_stocks AS (
+      SELECT * FROM stock_overview
+      ${whereClause}
+      ORDER BY product_id ASC
+      LIMIT ${limitParam}
+      OFFSET ${offsetParam}
+    )
     SELECT
       sku,
       product_id,
@@ -118,16 +125,20 @@ const findStocks = async ({ isSellable, status, search, limit, offset }) => {
       stok_sistem,
       safety_stock,
       reorder_point,
+      CEIL((COALESCE(sales_90.qty, 0)::numeric / 90) * lead_time_hari + safety_stock) AS ambang_batas,
       tanggal_opname,
       stok_fisik,
       selisih,
       estimasi_hari_habis,
       status
-    FROM stock_overview
-    ${whereClause}
+    FROM paged_stocks
+    LEFT JOIN LATERAL (
+      SELECT SUM(ti.qty) AS qty
+      FROM transaction_items ti
+      WHERE ti.sku = paged_stocks.sku
+        AND ti.tanggal BETWEEN (CURRENT_DATE - 89) AND CURRENT_DATE
+    ) sales_90 ON TRUE
     ORDER BY product_id ASC
-    LIMIT ${limitParam}
-    OFFSET ${offsetParam}
   `;
 
   const { rows } = await db.query(query, params);

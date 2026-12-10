@@ -16,8 +16,8 @@ const HEADINGS = {
     desc: 'Pilih SKU yang ingin ditambahkan, lalu klik Okey untuk kembali ke Input Manual',
   },
   import: {
-    title: 'Catat Stok',
-    desc: 'Unggah berkas catatan stok dalam format CSV atau Excel',
+    title: 'Catat Stok (Unggah Berkas)',
+    desc: 'Unggah berkas untuk mencatat restok, retur pembeli, atau barang rusak',
   },
 };
 
@@ -64,19 +64,19 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-stock-title"
-        className="relative z-10 flex max-h-[90dvh] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-[24px] bg-white shadow-xl"
+        className="relative z-10 flex max-h-[calc(100dvh-1.5rem)] min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[90dvh]"
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-[#C6F25E] sm:h-12 sm:w-12 sm:rounded-2xl">
-              <FileEdit size={20} className="sm:h-6 sm:w-6" />
+        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black text-[#C6F25E]">
+              {tab === 'import' ? <FileUp size={18} /> : <FileEdit size={18} />}
             </span>
             <div className="min-w-0">
-              <h2 id="manual-stock-title" className="text-lg font-bold text-gray-900 sm:text-xl">
+              <h2 id="manual-stock-title" className="text-sm font-bold text-gray-900 sm:text-base">
                 {heading.title}
               </h2>
-              <p className="line-clamp-2 text-xs text-gray-500 sm:text-sm">
+              <p className="line-clamp-2 text-[11px] text-gray-500 sm:text-xs">
                 {heading.desc}
               </p>
             </div>
