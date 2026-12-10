@@ -24,8 +24,8 @@ function InventoryTable({ data }) {
               <th className="px-4 py-4 text-center">Stok Sistem</th>
               <th className="px-4 py-4 text-center">Stok Fisik</th>
               <th className="px-4 py-4 text-center">Selisih Opname</th>
-              <th title="Batas pemesanan: stok minimum manual, lalu titik pesan ulang, lalu stok pengaman." className="max-w-36 px-4 py-4 text-center leading-tight">Batas Minimum</th>
               <th className="px-4 py-4 text-center">Stok Cukup</th>
+              <th title="Rata-rata penjualan harian 90 hari terakhir × lead time + stok pengaman dari pengaturan pemesanan ulang; dibulatkan ke atas." className="max-w-36 px-4 py-4 text-center leading-tight">Ambang Batas</th>
               <th className="px-6 py-4">Status</th>
             </tr>
           </thead>
@@ -50,10 +50,10 @@ function InventoryTable({ data }) {
                   >
                     {item.diff}
                   </td>
-                  <td className="px-4 py-4 text-center">{item.reorderPoint}</td>
                   <td className="px-4 py-4 text-center text-xs text-gray-500">
                     {formatDaysLeft(item.daysLeft)}
                   </td>
+                  <td className="px-4 py-4 text-center">{item.ambangBatas}</td>
                   <td className="px-6 py-4">
                     <StatusBadge status={item.status} />
                   </td>
@@ -109,12 +109,12 @@ function InventoryTable({ data }) {
                   </p>
                 </div>
                 <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
-                  <p className="mb-1 text-[10px] leading-tight text-gray-500">Batas Minimum</p>
-                  <p className="text-sm font-bold text-gray-900">{item.reorderPoint}</p>
-                </div>
-                <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Stok Cukup</p>
                   <p className="text-sm font-bold text-gray-900">{formatDaysLeft(item.daysLeft)}</p>
+                </div>
+                <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
+                  <p className="mb-1 text-[10px] leading-tight text-gray-500">Ambang Batas</p>
+                  <p className="text-sm font-bold text-gray-900">{item.ambangBatas}</p>
                 </div>
                 <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Status</p>

@@ -65,6 +65,7 @@ const getStocks = async (query) => {
     stokSistem: Number(row.stok_sistem),
     safetyStock: Number(row.safety_stock),
     reorderPoint: Number(row.reorder_point),
+    ambangBatas: Number(row.ambang_batas),
     tanggalOpname: row.tanggal_opname || null,
     stokFisik: toNullableNumber(row.stok_fisik),
     selisih: toNullableNumber(row.selisih),

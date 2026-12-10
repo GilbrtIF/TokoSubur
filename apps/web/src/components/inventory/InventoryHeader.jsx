@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { History, ClipboardList, PackagePlus, Upload } from 'lucide-react';
+import { History, ClipboardList, PackagePlus } from 'lucide-react';
 
 const formatLastUpdatedDate = (value) => {
   if (!value) return 'Belum tersedia';
@@ -19,8 +19,7 @@ const formatLastUpdatedDate = (value) => {
 
 function InventoryHeader({
   lastUpdatedDate,
-  onImportClick,
-  onManualStockClick,
+  onRecordStockClick,
   onOpnameClick,
 }) {
   const buttonClass =
@@ -60,20 +59,11 @@ function InventoryHeader({
 
           <button
             type="button"
-            onClick={onManualStockClick}
-            className={`${buttonClass} border-gray-200 bg-white text-gray-700 hover:bg-gray-50`}
+            onClick={onRecordStockClick}
+            className={`${buttonClass} col-span-2 border-[#C6F25E] bg-[#C6F25E] font-semibold text-black hover:bg-[#b5e04c] sm:col-span-1`}
           >
             <PackagePlus size={15} className="shrink-0" />
-            Catat Stok Manual
-          </button>
-
-          <button
-            type="button"
-            onClick={onImportClick}
-            className={`${buttonClass} border-[#C6F25E] bg-[#C6F25E] font-semibold text-black hover:bg-[#b5e04c]`}
-          >
-            <Upload size={15} className="shrink-0" />
-            Import Stok
+            Catat Stok
           </button>
         </div>
       </div>
@@ -83,8 +73,7 @@ function InventoryHeader({
 
 InventoryHeader.propTypes = {
   lastUpdatedDate: PropTypes.string,
-  onImportClick: PropTypes.func,
-  onManualStockClick: PropTypes.func,
+  onRecordStockClick: PropTypes.func,
   onOpnameClick: PropTypes.func,
 };
 

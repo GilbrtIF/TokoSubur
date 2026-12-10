@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
   FileSpreadsheet,
@@ -91,6 +92,7 @@ function StockImportTab({ onClose, onSuccess }) {
   const [step, setStep] = useState(1);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [typeFilter, setTypeFilter] = useState('all');
 
   const [error, setError] = useState('');
 
@@ -167,6 +169,7 @@ function StockImportTab({ onClose, onSuccess }) {
   const reset = () => {
     setFile(null);
     setPreview(null);
+    setTypeFilter('all');
     setError('');
 
     setPreviewUnavailableReason(null);
@@ -224,6 +227,7 @@ function StockImportTab({ onClose, onSuccess }) {
     setError('');
     setFile(selected);
     setPreview(null);
+    setTypeFilter('all');
 
     setPreviewUnavailableReason(null);
 
@@ -323,6 +327,9 @@ function StockImportTab({ onClose, onSuccess }) {
     preview?.errorCount === 0 &&
     preview?.duplicateCount > 0;
 
+  const previewTypes = [...new Set((preview?.rows || []).map((row) => row.type).filter((type) => type && type !== '-'))];
+  const visibleRows = preview?.rows.filter((row) => typeFilter === 'all' || row.type === typeFilter) || [];
+
   const canSave =
     Boolean(preview) &&
     hasValidExpiry &&
@@ -355,21 +362,21 @@ function StockImportTab({ onClose, onSuccess }) {
           CONTENT AREA
       ====================================================== */}
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:space-y-5 sm:p-6">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:space-y-5 sm:p-5">
 
         {/* STEP INDICATOR */}
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 rounded-xl border border-gray-100 bg-[#FAF9F6] p-2">
           {[
             { n: 1, label: 'Unggah berkas' },
             { n: 2, label: 'Cek hasil baca dan simpan' },
           ].map(({ n, label }) => (
             <div
               key={n}
-              className={`flex items-center gap-3 rounded-xl border p-3 ${
+              className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-2.5 sm:gap-3 sm:px-3 ${
                 step === n
-                  ? 'border-gray-300 bg-white'
-                  : 'border-transparent bg-[#FAF9F6]'
+                  ? 'border-gray-200 bg-white'
+                  : 'border-transparent bg-transparent'
               }`}
             >
               <span
@@ -384,8 +391,8 @@ function StockImportTab({ onClose, onSuccess }) {
                 {step > n ? <Check size={13} /> : n}
               </span>
 
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+              <div className="min-w-0">
+                <p className={`text-[10px] font-semibold uppercase tracking-wider ${step === n ? 'text-[#6B8E23]' : 'text-gray-400'}`}>
                   {step === n
                     ? `Langkah ${n} aktif`
                     : step > n
@@ -393,7 +400,7 @@ function StockImportTab({ onClose, onSuccess }) {
                       : `Langkah ${n}`}
                 </p>
 
-                <p className="text-xs text-gray-800 sm:text-sm">
+                <p className="text-[11px] leading-tight text-gray-800 sm:text-xs">
                   {label}
                 </p>
               </div>
@@ -423,13 +430,13 @@ function StockImportTab({ onClose, onSuccess }) {
                     setDragging(false);
                     chooseFile(event.dataTransfer.files?.[0]);
                   }}
-                  className={`flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                  className={`flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-[#FAF9F6] p-5 text-center transition-colors ${
                     dragging
                       ? 'border-black bg-gray-50'
-                      : 'border-gray-200'
+                      : 'border-gray-300'
                   }`}
                 >
-                  <UploadCloud className="text-gray-500" size={28} />
+                  <span className="mb-1 grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm"><UploadCloud size={20} /></span>
 
                   <p className="text-sm font-medium text-gray-800">
                     Tarik & lepas file di sini, atau klik untuk memilih file
@@ -442,13 +449,13 @@ function StockImportTab({ onClose, onSuccess }) {
                   <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="mt-3 rounded-full bg-black px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-gray-800"
+                    className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-full bg-black px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-800"
                   >
-                    Pilih File dari Komputer
+                    <UploadCloud size={14} className="text-[#C6F25E]" /> Pilih File dari Komputer
                   </button>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-gray-200 p-4">
+                <div className="rounded-xl border border-gray-200 bg-[#FAF9F6] p-4">
                   <div className="flex items-center gap-3">
 
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-50">
@@ -601,6 +608,23 @@ function StockImportTab({ onClose, onSuccess }) {
                 </code>
               ))}
             </p>
+
+            {previewTypes.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="mr-1 font-medium text-gray-500">Jenis</span>
+                {['all', ...previewTypes].map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setTypeFilter(type)}
+                    aria-pressed={typeFilter === type}
+                    className={`min-h-8 rounded-full border px-3 font-medium transition-colors ${typeFilter === type ? 'border-black bg-black text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
+                  >
+                    {type === 'all' ? 'Semua' : type}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* PREVIEW SUMMARY */}
 
@@ -762,8 +786,8 @@ function StockImportTab({ onClose, onSuccess }) {
 
             {/* PREVIEW TABLE */}
 
-            <div className="space-y-2 sm:hidden">
-              {preview.rows.map((row, index) => {
+            <div className="max-h-72 space-y-2 overflow-y-auto sm:hidden">
+              {visibleRows.map((row, index) => {
                 const { cls, Icon } = RESULT_STYLE[row.status];
                 return <article key={`${row.sku}-${index}`} className={`min-w-0 rounded-xl border border-gray-100 p-3 text-xs ${row.status === 'duplicate' ? 'bg-gray-50 opacity-60' : 'bg-white'}`}>
                   <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-gray-900">{row.name}</p><p className="mt-0.5 break-all font-mono text-[10px] text-gray-500">{row.sku}</p></div><span className="shrink-0 text-gray-500">{row.date}</span></div>
@@ -771,7 +795,7 @@ function StockImportTab({ onClose, onSuccess }) {
                 </article>;
               })}
             </div>
-            <div className="hidden overflow-x-auto rounded-xl border border-gray-100 sm:block">
+            <div className="hidden max-h-72 overflow-auto rounded-xl border border-gray-100 sm:block">
               <table className="w-full min-w-[600px] text-left text-xs">
                 <thead>
                   <tr className="bg-[#FAF9F6] text-[11px] uppercase tracking-wider text-gray-400">
@@ -784,7 +808,7 @@ function StockImportTab({ onClose, onSuccess }) {
                 </thead>
 
                 <tbody className="divide-y divide-gray-100">
-                  {preview.rows.map((row, index) => {
+                  {visibleRows.map((row, index) => {
                     const { cls, Icon } = RESULT_STYLE[row.status];
 
                     return (
@@ -852,7 +876,7 @@ function StockImportTab({ onClose, onSuccess }) {
           FOOTER ACTIONS
       ====================================================== */}
 
-      <div className="flex shrink-0 flex-col-reverse items-center justify-between gap-3 border-t border-gray-100 bg-white p-4 sm:flex-row">
+      <div className="flex shrink-0 flex-col-reverse items-center justify-between gap-3 border-t border-gray-100 bg-[#FAF9F6] p-4 sm:flex-row sm:px-5">
 
         {/* BACK BUTTON */}
 
@@ -880,9 +904,10 @@ function StockImportTab({ onClose, onSuccess }) {
             type="button"
             disabled={!preview || parsing || saving}
             onClick={() => setStep(2)}
-            className="w-full rounded-full bg-black px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 sm:w-auto"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 sm:w-auto"
           >
             Lanjut ke Cek Hasil Baca
+            <ArrowRight size={15} className="rounded-full bg-[#C6F25E] p-0.5 text-black" />
           </button>
         ) : (
 

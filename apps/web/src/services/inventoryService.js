@@ -36,6 +36,7 @@ const mapStockRow = (row) => {
     systemStock: Number(row.currentStock ?? row.stokSistem ?? 0),
     safetyStock: Number(row.safetyStock ?? 0),
     reorderPoint: Number(row.reorderPoint ?? 0),
+    ambangBatas: Number(row.ambangBatas ?? row.reorderPoint ?? 0),
     physicalStock: row.stokFisik ?? '-',
     diff: row.selisih ?? '-',
     daysLeft: row.stokCukupHari ?? null,
