@@ -4,11 +4,27 @@
 
 import pandas as pd
 
-from app.analytics import sumber_data
+from app.analytics import pencarian, sumber_data
 from app.analytics.sumber_data import KANAL, KANAL_ONLINE
+
+BULAN_SINGKAT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+CATATAN_LABA_KANAL = (
+    "Margin offline belum dikurangi biaya operasional toko; "
+    "margin online sudah dikurangi komisi platform dan ongkir."
+)
+CATATAN_LABA_KATEGORI = (
+    "Margin = laba bersih dibagi omzet. Laba sudah dikurangi modal barang, "
+    "dan untuk penjualan online juga sudah dikurangi biaya platform."
+)
 
 
 # ---------- bantuan umum ----------
+def label_bulan(bulan):
+    # Contoh: Period 2025-02 -> "Feb 25", dipakai untuk penanda di grafik tren.
+    return f"{BULAN_SINGKAT[bulan.month - 1]} {str(bulan.year)[2:]}"
+
+
 def potong(df, mulai, akhir):
     # Ambil baris dengan bulan di antara mulai dan akhir (inklusif).
     return df[(df["bulan"] >= mulai) & (df["bulan"] <= akhir)]
@@ -166,6 +182,15 @@ def tren_kanal(mulai, akhir):
         for kanal in KANAL_ONLINE
         if mulai < d.BULAN_MULAI_KANAL[kanal] <= akhir     # hanya jika titik mulainya ada di dalam grafik
     ]
+    # Kanal yang mulai di bulan yang sama digabung jadi satu penanda garis putus-putus.
+    penanda = []
+    for bulan_mulai in sorted({k["bulan_mulai"] for k in kanal_dibuka}):
+        nama_kanal = [k["kanal"] for k in kanal_dibuka if k["bulan_mulai"] == bulan_mulai]
+        penanda.append({
+            "bulan": bulan_mulai,
+            "kanal": nama_kanal,
+            "label": f"{' & '.join(nama_kanal)} (mulai {label_bulan(pd.Period(bulan_mulai, freq='M'))})",
+        })
     return {
         "periode": info_periode(d, mulai, akhir),
         "total_omzet": round(ini["omzet"]),
@@ -173,6 +198,7 @@ def tren_kanal(mulai, akhir):
         "perubahan_omzet_persen": ubah_persen(ini["omzet"], lalu["omzet"]) if lalu else None,
         "perubahan_unit_persen": ubah_persen(ini["unit"], lalu["unit"]) if lalu else None,
         "kanal_dibuka": kanal_dibuka,
+        "penanda": penanda,
         "bulanan": baris,
     }
 
@@ -198,7 +224,7 @@ def kanal(mulai, akhir):
             "laba_bersih": round(laba_bersih),
             "margin_bersih_persen": persen(laba_bersih, bagian_laba["revenue"].sum()),
         })
-    return {"periode": info_periode(d, mulai, akhir), "kanal": hasil}
+    return {"periode": info_periode(d, mulai, akhir), "kanal": hasil, "catatan_laba": CATATAN_LABA_KANAL}
 
 
 def kategori(mulai, akhir):
@@ -223,7 +249,7 @@ def kategori(mulai, akhir):
             "margin_bersih_persen": persen(laba_bersih, laba_kat["revenue"].get(nama_kategori, 0)),
         })
     hasil = sorted(hasil, key=lambda baris: baris["omzet"], reverse=True)
-    return {"periode": info_periode(d, mulai, akhir), "kategori": hasil}
+    return {"periode": info_periode(d, mulai, akhir), "kategori": hasil, "catatan_laba": CATATAN_LABA_KATEGORI}
 
 
 def periode_metrik(d, mulai, akhir):
@@ -302,7 +328,7 @@ def urutan_omzet(d, mulai, akhir):
     return per_sku
 
 
-def peringkat_produk(mulai, akhir):
+def peringkat_produk(mulai, akhir, cari=None):
     d = sumber_data.ambil()
     ini = urutan_omzet(d, mulai, akhir)
     lalu_periode = periode_sebelumnya(d, mulai, akhir)
@@ -335,11 +361,23 @@ def peringkat_produk(mulai, akhir):
                 "status": "Belum terjual",
             })
     terjual = sorted(terjual, key=lambda baris: baris["peringkat"])
+    semua = terjual + belum
+
+    kata_kunci = (cari or "").strip()
+    if kata_kunci:
+        # Nomor peringkat tetap dari seluruh produk; pencarian hanya menyaring dan
+        # mengurutkan baris dari yang paling relevan.
+        skor = pencarian.indeks_produk_dijual(d.products).cari(kata_kunci)
+        per_sku = {baris["sku"]: baris for baris in semua}
+        semua = [per_sku[sku] for sku in skor.index if sku in per_sku]
+
     return {
         "periode": info_periode(d, mulai, akhir),
         "jumlah_sku_terjual": len(terjual),
         "jumlah_sku_dijual": len(dijual),
-        "produk": terjual + belum,
+        "kata_kunci": kata_kunci or None,
+        "jumlah_hasil": len(semua),
+        "produk": semua,
     }
 
 
