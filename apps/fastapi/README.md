@@ -67,3 +67,13 @@ ML_SERVICE_URL=http://localhost:8000
 DATA_PROCESSING_SERVICE_URL=http://localhost:8000
 ```
 *(Saat deploy ke Railway, cukup deploy 3 layanan saja: **`apps/web`**, **`apps/api`**, dan **`apps/fastapi`**, lalu isi `ML_SERVICE_URL` serta `DATA_PROCESSING_SERVICE_URL` di Railway `api` dengan URL domain publik/internal milik `apps/fastapi`.)*
+
+How to run?
+cd c:\UNESA\ASAH\Capstone\TokoSubur\apps\api
+npm run dev
+
+cd c:\UNESA\ASAH\Capstone\TokoSubur\apps\fastapi
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+
+cd c:\UNESA\ASAH\Capstone\TokoSubur\apps\web
+npm run dev

@@ -37,7 +37,11 @@ class Settings:
     forecast_batch_size: int
     gemini_api_key: str
     gemini_model: str
+    openrouter_api_key: str
+    openrouter_model: str
     ai_fallback_when_no_key: bool
+    rag_snapshot_path: Path
+    rag_cache_ttl_seconds: int
     log_level: str
 
 
@@ -60,6 +64,12 @@ def get_settings() -> Settings:
         forecast_batch_size=safe_batch_size,
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        openrouter_api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
+        openrouter_model=os.getenv(
+            "OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"
+        ).strip(),
         ai_fallback_when_no_key=_parse_bool(os.getenv("AI_FALLBACK_WHEN_NO_KEY"), default=True),
+        rag_snapshot_path=model_dir / "rag_forecast_snapshot.json",
+        rag_cache_ttl_seconds=max(10, int(os.getenv("RAG_CACHE_TTL_SECONDS", "60"))),
         log_level=os.getenv("LOG_LEVEL", "info").strip().lower(),
     )

@@ -7,9 +7,8 @@ import InventoryPage from './pages/InventoryPage';
 import StockHistoryPage from './pages/StockHistoryPage';
 import TransactionsPage from './pages/TransactionsPage';
 import SalesAnalyticsPage from './pages/SalesAnalyticsPage';
-/*import AIAgentsPage from './pages/AIAgentsPage';*/
+import AIAgentsPage from './pages/AIAgentsPage';
 import DataProcessingPage from './pages/DataProcessingPage';
-import ComingSoonPage from './pages/ComingSoonPage';
 
 function AppSubur() {
   const { isAuthenticated } = useAuth();
@@ -33,15 +32,7 @@ function AppSubur() {
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/data-processing" element={<DataProcessingPage />} />
           <Route path="/analytics" element={<SalesAnalyticsPage />} />
-          <Route
-            path="/ai-agents"
-            element={
-              <ComingSoonPage
-                title="AI Agents"
-                description="Halaman AI Agents sedang dikembangkan untuk mendukung analisis dan otomatisasi operasional toko."
-              />
-            }
-          />
+          <Route path="/ai-agents" element={<AIAgentsPage />} />
         </Route>
       )}
 

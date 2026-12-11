@@ -1,0 +1,1869 @@
+{
+  "schema_version": 1,
+  "data_source": "suburonline_data_science_synthetic_recorded_sales",
+  "history_cutoff": "2026-10-31",
+  "forecast_month": "2026-11",
+  "target": "unit_penjualan_tercatat",
+  "forecasts": [
+    {
+      "sku": "ABACEL",
+      "product_name": "Abacel 18 EC",
+      "month": "2026-11",
+      "predicted_units": 22.1538,
+      "previous_month_units": 29,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Abacel 18 EC (ABACEL) untuk 2026-11 adalah 22.15 unit jual. Bulan 2026-10 mencatat 29 unit."
+    },
+    {
+      "sku": "AGB",
+      "product_name": "Pupuk Amazing Grow Pembuahan",
+      "month": "2026-11",
+      "predicted_units": 5.5664,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Pupuk Amazing Grow Pembuahan (AGB) untuk 2026-11 adalah 5.57 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "AGCEL250",
+      "product_name": "Agcel 500 SL",
+      "month": "2026-11",
+      "predicted_units": 5.0764,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Agcel 500 SL (AGCEL250) untuk 2026-11 adalah 5.08 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "AGL",
+      "product_name": "Amazing Grow Booster Kelengkeng",
+      "month": "2026-11",
+      "predicted_units": 9.5579,
+      "previous_month_units": 9,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Amazing Grow Booster Kelengkeng (AGL) untuk 2026-11 adalah 9.56 unit jual. Bulan 2026-10 mencatat 9 unit."
+    },
+    {
+      "sku": "AGT",
+      "product_name": "Pupuk Amazing Grow Pertumbuhan",
+      "month": "2026-11",
+      "predicted_units": 39.0322,
+      "previous_month_units": 38,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Pupuk Amazing Grow Pertumbuhan (AGT) untuk 2026-11 adalah 39.03 unit jual. Bulan 2026-10 mencatat 38 unit."
+    },
+    {
+      "sku": "ALIKA50",
+      "product_name": "Alika 247 ZC",
+      "month": "2026-11",
+      "predicted_units": 8.579,
+      "previous_month_units": 12,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Alika 247 ZC (ALIKA50) untuk 2026-11 adalah 8.58 unit jual. Bulan 2026-10 mencatat 12 unit."
+    },
+    {
+      "sku": "ALITA100",
+      "product_name": "Alita 150 EC",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Alita 150 EC (ALITA100) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 5 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "AMBTN500",
+      "product_name": "Ambition",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Ambition (AMBTN500) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "AMINONANO",
+      "product_name": "Amino Nano",
+      "month": "2026-11",
+      "predicted_units": 2.9699,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Amino Nano (AMINONANO) untuk 2026-11 adalah 2.97 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "AMSTRTOP50",
+      "product_name": "Amistar Top 325 SC",
+      "month": "2026-11",
+      "predicted_units": 1.0727,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Amistar Top 325 SC (AMSTRTOP50) untuk 2026-11 adalah 1.07 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "ANTILA500",
+      "product_name": "Antila 80 WP",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tanpa_penjualan_tercatat",
+      "narrative": "Prediksi Antila 80 WP (ANTILA500) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 0 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "ANTRCL",
+      "product_name": "Antracol 70 WP",
+      "month": "2026-11",
+      "predicted_units": 16.9586,
+      "previous_month_units": 19,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Antracol 70 WP (ANTRCL) untuk 2026-11 adalah 16.96 unit jual. Bulan 2026-10 mencatat 19 unit."
+    },
+    {
+      "sku": "ANTRCL500",
+      "product_name": "Antracol 70 WP",
+      "month": "2026-11",
+      "predicted_units": 16.2666,
+      "previous_month_units": 19,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Antracol 70 WP (ANTRCL500) untuk 2026-11 adalah 16.27 unit jual. Bulan 2026-10 mencatat 19 unit."
+    },
+    {
+      "sku": "ANWAVIN100",
+      "product_name": "Anwavin 500 EC",
+      "month": "2026-11",
+      "predicted_units": 29.6799,
+      "previous_month_units": 31,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Anwavin 500 EC (ANWAVIN100) untuk 2026-11 adalah 29.68 unit jual. Bulan 2026-10 mencatat 31 unit."
+    },
+    {
+      "sku": "ASIABORON1",
+      "product_name": "Asia Boron",
+      "month": "2026-11",
+      "predicted_units": 10.2122,
+      "previous_month_units": 13,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Asia Boron (ASIABORON1) untuk 2026-11 adalah 10.21 unit jual. Bulan 2026-10 mencatat 13 unit."
+    },
+    {
+      "sku": "ATNK",
+      "product_name": "Atonik 6.0 L",
+      "month": "2026-11",
+      "predicted_units": 8.7732,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Atonik 6.0 L (ATNK) untuk 2026-11 adalah 8.77 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "AVIDOR100",
+      "product_name": "Avidor 25 WP",
+      "month": "2026-11",
+      "predicted_units": 76.3949,
+      "previous_month_units": 93,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Avidor 25 WP (AVIDOR100) untuk 2026-11 adalah 76.39 unit jual. Bulan 2026-10 mencatat 93 unit."
+    },
+    {
+      "sku": "BBLSS",
+      "product_name": "Bablass 490 SL",
+      "month": "2026-11",
+      "predicted_units": 4.2187,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Bablass 490 SL (BBLSS) untuk 2026-11 adalah 4.22 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "BESTAR1L",
+      "product_name": "Bestar 200 SL",
+      "month": "2026-11",
+      "predicted_units": 5.7041,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Bestar 200 SL (BESTAR1L) untuk 2026-11 adalah 5.70 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "BFS1L",
+      "product_name": "Bufos 150 SL",
+      "month": "2026-11",
+      "predicted_units": 22.6659,
+      "previous_month_units": 27,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Bufos 150 SL (BFS1L) untuk 2026-11 adalah 22.67 unit jual. Bulan 2026-10 mencatat 27 unit."
+    },
+    {
+      "sku": "BIOCALSIUM1",
+      "product_name": "Bio Calsium",
+      "month": "2026-11",
+      "predicted_units": 17.994,
+      "previous_month_units": 20,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Bio Calsium (BIOCALSIUM1) untuk 2026-11 adalah 17.99 unit jual. Bulan 2026-10 mencatat 20 unit."
+    },
+    {
+      "sku": "BIONIK100",
+      "product_name": "Bionik 400 EC",
+      "month": "2026-11",
+      "predicted_units": 44.305,
+      "previous_month_units": 40,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Bionik 400 EC (BIONIK100) untuk 2026-11 adalah 44.30 unit jual. Bulan 2026-10 mencatat 40 unit."
+    },
+    {
+      "sku": "BIOTEK",
+      "product_name": "Biotek",
+      "month": "2026-11",
+      "predicted_units": 62.6506,
+      "previous_month_units": 73,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Biotek (BIOTEK) untuk 2026-11 adalah 62.65 unit jual. Bulan 2026-10 mencatat 73 unit."
+    },
+    {
+      "sku": "BLSTC",
+      "product_name": "Balistic 50 SC",
+      "month": "2026-11",
+      "predicted_units": 62.0183,
+      "previous_month_units": 60,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Balistic 50 SC (BLSTC) untuk 2026-11 adalah 62.02 unit jual. Bulan 2026-10 mencatat 60 unit."
+    },
+    {
+      "sku": "BROADPLUS40",
+      "product_name": "BroadPlus 77 WP",
+      "month": "2026-11",
+      "predicted_units": 19.5485,
+      "previous_month_units": 18,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi BroadPlus 77 WP (BROADPLUS40) untuk 2026-11 adalah 19.55 unit jual. Bulan 2026-10 mencatat 18 unit."
+    },
+    {
+      "sku": "BRVTP1L",
+      "product_name": "BravoTop 555 SL",
+      "month": "2026-11",
+      "predicted_units": 3.5695,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi BravoTop 555 SL (BRVTP1L) untuk 2026-11 adalah 3.57 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "BRVXN",
+      "product_name": "Bravoxone 276 SL",
+      "month": "2026-11",
+      "predicted_units": 16.1171,
+      "previous_month_units": 25,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Bravoxone 276 SL (BRVXN) untuk 2026-11 adalah 16.12 unit jual. Bulan 2026-10 mencatat 25 unit."
+    },
+    {
+      "sku": "CALSIUMSPR1",
+      "product_name": "Calsium Super",
+      "month": "2026-11",
+      "predicted_units": 4.7342,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Calsium Super (CALSIUMSPR1) untuk 2026-11 adalah 4.73 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "CNG1",
+      "product_name": "CN-G Kalsium Nitrat",
+      "month": "2026-11",
+      "predicted_units": 32.6287,
+      "previous_month_units": 47,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi CN-G Kalsium Nitrat (CNG1) untuk 2026-11 adalah 32.63 unit jual. Bulan 2026-10 mencatat 47 unit."
+    },
+    {
+      "sku": "CPH",
+      "product_name": "Cepha 480 SL",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Cepha 480 SL (CPH) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 4 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "CPRCD100",
+      "product_name": "Cuprocide 77 WP",
+      "month": "2026-11",
+      "predicted_units": 14.4508,
+      "previous_month_units": 22,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Cuprocide 77 WP (CPRCD100) untuk 2026-11 adalah 14.45 unit jual. Bulan 2026-10 mencatat 22 unit."
+    },
+    {
+      "sku": "CRC",
+      "product_name": "Curacron 500 EC",
+      "month": "2026-11",
+      "predicted_units": 6.4478,
+      "previous_month_units": 5,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Curacron 500 EC (CRC) untuk 2026-11 adalah 6.45 unit jual. Bulan 2026-10 mencatat 5 unit."
+    },
+    {
+      "sku": "DANGKE100",
+      "product_name": "Dangke 40 WP",
+      "month": "2026-11",
+      "predicted_units": 96.6964,
+      "previous_month_units": 86,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Dangke 40 WP (DANGKE100) untuk 2026-11 adalah 96.70 unit jual. Bulan 2026-10 mencatat 86 unit."
+    },
+    {
+      "sku": "DCSB",
+      "product_name": "Decis 25 EC",
+      "month": "2026-11",
+      "predicted_units": 46.7048,
+      "previous_month_units": 49,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Decis 25 EC (DCSB) untuk 2026-11 adalah 46.70 unit jual. Bulan 2026-10 mencatat 49 unit."
+    },
+    {
+      "sku": "DCSK",
+      "product_name": "Decis 25 EC",
+      "month": "2026-11",
+      "predicted_units": 3.1188,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Decis 25 EC (DCSK) untuk 2026-11 adalah 3.12 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "DEBESTTAN100",
+      "product_name": "De Besttan 60 WP",
+      "month": "2026-11",
+      "predicted_units": 5.6095,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi De Besttan 60 WP (DEBESTTAN100) untuk 2026-11 adalah 5.61 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "DITHANE200",
+      "product_name": "Dithane M-45 80 WP",
+      "month": "2026-11",
+      "predicted_units": 3.1146,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Dithane M-45 80 WP (DITHANE200) untuk 2026-11 adalah 3.11 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "DLMT",
+      "product_name": "Kapur Dolomite",
+      "month": "2026-11",
+      "predicted_units": 261.3237,
+      "previous_month_units": 227,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kapur Dolomite (DLMT) untuk 2026-11 adalah 261.32 unit jual. Bulan 2026-10 mencatat 227 unit."
+    },
+    {
+      "sku": "EM4B",
+      "product_name": "EM4 Limbah / Toilet",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi EM4 Limbah / Toilet (EM4B) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "EM4C",
+      "product_name": "EM4 Peternakan",
+      "month": "2026-11",
+      "predicted_units": 6.7474,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi EM4 Peternakan (EM4C) untuk 2026-11 adalah 6.75 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "EM4K",
+      "product_name": "EM4 Pertanian",
+      "month": "2026-11",
+      "predicted_units": 17.7013,
+      "previous_month_units": 16,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi EM4 Pertanian (EM4K) untuk 2026-11 adalah 17.70 unit jual. Bulan 2026-10 mencatat 16 unit."
+    },
+    {
+      "sku": "EM4P",
+      "product_name": "EM4 Perikanan & Tambak",
+      "month": "2026-11",
+      "predicted_units": 25.6539,
+      "previous_month_units": 29,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi EM4 Perikanan & Tambak (EM4P) untuk 2026-11 adalah 25.65 unit jual. Bulan 2026-10 mencatat 29 unit."
+    },
+    {
+      "sku": "EMKAPE1",
+      "product_name": "Emkape Maxxi Agri",
+      "month": "2026-11",
+      "predicted_units": 103.9304,
+      "previous_month_units": 92,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Emkape Maxxi Agri (EMKAPE1) untuk 2026-11 adalah 103.93 unit jual. Bulan 2026-10 mencatat 92 unit."
+    },
+    {
+      "sku": "EMKAPE500",
+      "product_name": "Emkape Maxxi Agri",
+      "month": "2026-11",
+      "predicted_units": 16.2146,
+      "previous_month_units": 28,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Emkape Maxxi Agri (EMKAPE500) untuk 2026-11 adalah 16.21 unit jual. Bulan 2026-10 mencatat 28 unit."
+    },
+    {
+      "sku": "EROSGOLD100",
+      "product_name": "EROS GOLD 0.75/30 DF",
+      "month": "2026-11",
+      "predicted_units": 12.9111,
+      "previous_month_units": 15,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi EROS GOLD 0.75/30 DF (EROSGOLD100) untuk 2026-11 adalah 12.91 unit jual. Bulan 2026-10 mencatat 15 unit."
+    },
+    {
+      "sku": "ETREKKCL",
+      "product_name": "E-Trek anti rayap",
+      "month": "2026-11",
+      "predicted_units": 158.9586,
+      "previous_month_units": 153,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi E-Trek anti rayap (ETREKKCL) untuk 2026-11 adalah 158.96 unit jual. Bulan 2026-10 mencatat 153 unit."
+    },
+    {
+      "sku": "EXPLORE80",
+      "product_name": "Explore 250 EC",
+      "month": "2026-11",
+      "predicted_units": 1.8543,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Explore 250 EC (EXPLORE80) untuk 2026-11 adalah 1.85 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "EXTRAPCKG",
+      "product_name": "extra kardus + bubblewrap",
+      "month": "2026-11",
+      "predicted_units": 20.7596,
+      "previous_month_units": 29,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi extra kardus + bubblewrap (EXTRAPCKG) untuk 2026-11 adalah 20.76 unit jual. Bulan 2026-10 mencatat 29 unit."
+    },
+    {
+      "sku": "FARMQUAT250",
+      "product_name": "Farmquat 276 SL",
+      "month": "2026-11",
+      "predicted_units": 27.4192,
+      "previous_month_units": 42,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Farmquat 276 SL (FARMQUAT250) untuk 2026-11 adalah 27.42 unit jual. Bulan 2026-10 mencatat 42 unit."
+    },
+    {
+      "sku": "FENITE100",
+      "product_name": "Fenite 150 OD",
+      "month": "2026-11",
+      "predicted_units": 10.9104,
+      "previous_month_units": 18,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Fenite 150 OD (FENITE100) untuk 2026-11 adalah 10.91 unit jual. Bulan 2026-10 mencatat 18 unit."
+    },
+    {
+      "sku": "FENITE50",
+      "product_name": "Fenite 150 OD",
+      "month": "2026-11",
+      "predicted_units": 51.5085,
+      "previous_month_units": 57,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Fenite 150 OD (FENITE50) untuk 2026-11 adalah 51.51 unit jual. Bulan 2026-10 mencatat 57 unit."
+    },
+    {
+      "sku": "FILIA50",
+      "product_name": "Filia 525 SE",
+      "month": "2026-11",
+      "predicted_units": 66.0802,
+      "previous_month_units": 60,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Filia 525 SE (FILIA50) untuk 2026-11 adalah 66.08 unit jual. Bulan 2026-10 mencatat 60 unit."
+    },
+    {
+      "sku": "FRD1",
+      "product_name": "Furadan 3GR",
+      "month": "2026-11",
+      "predicted_units": 48.1192,
+      "previous_month_units": 48,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Furadan 3GR (FRD1) untuk 2026-11 adalah 48.12 unit jual. Bulan 2026-10 mencatat 48 unit."
+    },
+    {
+      "sku": "FRD2",
+      "product_name": "Furadan 3GR",
+      "month": "2026-11",
+      "predicted_units": 8.8616,
+      "previous_month_units": 9,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Furadan 3GR (FRD2) untuk 2026-11 adalah 8.86 unit jual. Bulan 2026-10 mencatat 9 unit."
+    },
+    {
+      "sku": "FRTPHS1",
+      "product_name": "Fertiphos Curah",
+      "month": "2026-11",
+      "predicted_units": 38.5879,
+      "previous_month_units": 30,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Fertiphos Curah (FRTPHS1) untuk 2026-11 adalah 38.59 unit jual. Bulan 2026-10 mencatat 30 unit."
+    },
+    {
+      "sku": "FSTC",
+      "product_name": "Fastac 15 EC",
+      "month": "2026-11",
+      "predicted_units": 13.3932,
+      "previous_month_units": 13,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Fastac 15 EC (FSTC) untuk 2026-11 adalah 13.39 unit jual. Bulan 2026-10 mencatat 13 unit."
+    },
+    {
+      "sku": "FSTN100",
+      "product_name": "Fostin 610 EC",
+      "month": "2026-11",
+      "predicted_units": 13.1871,
+      "previous_month_units": 12,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Fostin 610 EC (FSTN100) untuk 2026-11 adalah 13.19 unit jual. Bulan 2026-10 mencatat 12 unit."
+    },
+    {
+      "sku": "FSTSCR500",
+      "product_name": "Fastscore",
+      "month": "2026-11",
+      "predicted_units": 1.5707,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Fastscore (FSTSCR500) untuk 2026-11 adalah 1.57 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "GATS",
+      "product_name": "Gunting ATS",
+      "month": "2026-11",
+      "predicted_units": 12.235,
+      "previous_month_units": 20,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gunting ATS (GATS) untuk 2026-11 adalah 12.23 unit jual. Bulan 2026-10 mencatat 20 unit."
+    },
+    {
+      "sku": "GDSLB",
+      "product_name": "Gandasil B",
+      "month": "2026-11",
+      "predicted_units": 11.0229,
+      "previous_month_units": 11,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gandasil B (GDSLB) untuk 2026-11 adalah 11.02 unit jual. Bulan 2026-10 mencatat 11 unit."
+    },
+    {
+      "sku": "GDSLB500",
+      "product_name": "Gandasil B",
+      "month": "2026-11",
+      "predicted_units": 3.4975,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Gandasil B (GDSLB500) untuk 2026-11 adalah 3.50 unit jual. Bulan 2026-10 mencatat 1 unit. Riwayat memiliki 12 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "GDSLD",
+      "product_name": "Gandasil D",
+      "month": "2026-11",
+      "predicted_units": 7.1746,
+      "previous_month_units": 13,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gandasil D (GDSLD) untuk 2026-11 adalah 7.17 unit jual. Bulan 2026-10 mencatat 13 unit."
+    },
+    {
+      "sku": "GDSLD500",
+      "product_name": "Gandasil D",
+      "month": "2026-11",
+      "predicted_units": 9.9872,
+      "previous_month_units": 17,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gandasil D (GDSLD500) untuk 2026-11 adalah 9.99 unit jual. Bulan 2026-10 mencatat 17 unit."
+    },
+    {
+      "sku": "GEMPUR1",
+      "product_name": "Gempur 480 SL",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Gempur 480 SL (GEMPUR1) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 1 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "GIBGRO",
+      "product_name": "Gibgro 10 SP",
+      "month": "2026-11",
+      "predicted_units": 41.4226,
+      "previous_month_units": 84,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gibgro 10 SP (GIBGRO) untuk 2026-11 adalah 41.42 unit jual. Bulan 2026-10 mencatat 84 unit."
+    },
+    {
+      "sku": "GIBGROPN",
+      "product_name": "Gibgro Panen 20 SP",
+      "month": "2026-11",
+      "predicted_units": 6.7135,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gibgro Panen 20 SP (GIBGROPN) untuk 2026-11 adalah 6.71 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "GKNG",
+      "product_name": "Gunting Kuning",
+      "month": "2026-11",
+      "predicted_units": 22.6895,
+      "previous_month_units": 25,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gunting Kuning (GKNG) untuk 2026-11 adalah 22.69 unit jual. Bulan 2026-10 mencatat 25 unit."
+    },
+    {
+      "sku": "GLUBEST1L",
+      "product_name": "Glubest 200 SL",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Glubest 200 SL (GLUBEST1L) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "GMBR3L",
+      "product_name": "Gembor Air",
+      "month": "2026-11",
+      "predicted_units": 11.5844,
+      "previous_month_units": 13,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gembor Air (GMBR3L) untuk 2026-11 adalah 11.58 unit jual. Bulan 2026-10 mencatat 13 unit."
+    },
+    {
+      "sku": "GOBEST100",
+      "product_name": "Gobest 250 SC",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Gobest 250 SC (GOBEST100) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 4 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "GOSONGTOP250",
+      "product_name": "Gosong Top 276 SL",
+      "month": "2026-11",
+      "predicted_units": 2.5308,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gosong Top 276 SL (GOSONGTOP250) untuk 2026-11 adalah 2.53 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "GOSONGTOP500",
+      "product_name": "Gosong Top 276 SL",
+      "month": "2026-11",
+      "predicted_units": 28.9581,
+      "previous_month_units": 24,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gosong Top 276 SL (GOSONGTOP500) untuk 2026-11 adalah 28.96 unit jual. Bulan 2026-10 mencatat 24 unit."
+    },
+    {
+      "sku": "GRNSTIK",
+      "product_name": "Green Stick",
+      "month": "2026-11",
+      "predicted_units": 37.2819,
+      "previous_month_units": 20,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Green Stick (GRNSTIK) untuk 2026-11 adalah 37.28 unit jual. Bulan 2026-10 mencatat 20 unit."
+    },
+    {
+      "sku": "GRNTNK1",
+      "product_name": "Green Tonik",
+      "month": "2026-11",
+      "predicted_units": 5.041,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Green Tonik (GRNTNK1) untuk 2026-11 adalah 5.04 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "GRXB",
+      "product_name": "Gramoxone 276 SL",
+      "month": "2026-11",
+      "predicted_units": 3.2038,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gramoxone 276 SL (GRXB) untuk 2026-11 adalah 3.20 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "GRXK",
+      "product_name": "Gramoxone 276 SL",
+      "month": "2026-11",
+      "predicted_units": 8.1289,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Gramoxone 276 SL (GRXK) untuk 2026-11 adalah 8.13 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "HUMIGROW500",
+      "product_name": "Humigrow",
+      "month": "2026-11",
+      "predicted_units": 22.3462,
+      "previous_month_units": 26,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Humigrow (HUMIGROW500) untuk 2026-11 adalah 22.35 unit jual. Bulan 2026-10 mencatat 26 unit."
+    },
+    {
+      "sku": "INSTAMAX1L",
+      "product_name": "Instamax 240 SL",
+      "month": "2026-11",
+      "predicted_units": 8.1804,
+      "previous_month_units": 8,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Instamax 240 SL (INSTAMAX1L) untuk 2026-11 adalah 8.18 unit jual. Bulan 2026-10 mencatat 8 unit."
+    },
+    {
+      "sku": "ISADORA400",
+      "product_name": "Isadora 75 SP",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tanpa_penjualan_tercatat",
+      "narrative": "Prediksi Isadora 75 SP (ISADORA400) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 0 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "JARINGBSR",
+      "product_name": "Jaring Buah Besar",
+      "month": "2026-11",
+      "predicted_units": 16.0427,
+      "previous_month_units": 18,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Jaring Buah Besar (JARINGBSR) untuk 2026-11 adalah 16.04 unit jual. Bulan 2026-10 mencatat 18 unit."
+    },
+    {
+      "sku": "JARINGSDG",
+      "product_name": "Jaring Buah Sedang",
+      "month": "2026-11",
+      "predicted_units": 0.7501,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Jaring Buah Sedang (JARINGSDG) untuk 2026-11 adalah 0.75 unit jual. Bulan 2026-10 mencatat 1 unit. Riwayat memiliki 5 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "JSP1L",
+      "product_name": "Jetspray",
+      "month": "2026-11",
+      "predicted_units": 7.1011,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Jetspray (JSP1L) untuk 2026-11 adalah 7.10 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "JSP500",
+      "product_name": "Jetspray",
+      "month": "2026-11",
+      "predicted_units": 4.5758,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Jetspray (JSP500) untuk 2026-11 adalah 4.58 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "KALINET500",
+      "product_name": "Kalinet Kalium Cair",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Kalinet Kalium Cair (KALINET500) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "KANITRAT1",
+      "product_name": "Kanitrat Maxxi Agri",
+      "month": "2026-11",
+      "predicted_units": 7.6388,
+      "previous_month_units": 8,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kanitrat Maxxi Agri (KANITRAT1) untuk 2026-11 adalah 7.64 unit jual. Bulan 2026-10 mencatat 8 unit."
+    },
+    {
+      "sku": "KANITRAT500",
+      "product_name": "Kanitrat Maxxi Agri",
+      "month": "2026-11",
+      "predicted_units": 1.6229,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kanitrat Maxxi Agri (KANITRAT500) untuk 2026-11 adalah 1.62 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "KANON100",
+      "product_name": "Kanon 400 EC",
+      "month": "2026-11",
+      "predicted_units": 4.1783,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kanon 400 EC (KANON100) untuk 2026-11 adalah 4.18 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "KCL",
+      "product_name": "KCL Curah",
+      "month": "2026-11",
+      "predicted_units": 248.0903,
+      "previous_month_units": 328,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi KCL Curah (KCL) untuk 2026-11 adalah 248.09 unit jual. Bulan 2026-10 mencatat 328 unit."
+    },
+    {
+      "sku": "KINGLON100",
+      "product_name": "Kinglon 667 EC",
+      "month": "2026-11",
+      "predicted_units": 9.6369,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kinglon 667 EC (KINGLON100) untuk 2026-11 adalah 9.64 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "KINGTONIK1",
+      "product_name": "King Tonik",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi King Tonik (KINGTONIK1) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 10 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "KLIMAX",
+      "product_name": "Klimax 20 EC",
+      "month": "2026-11",
+      "predicted_units": 1.581,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Klimax 20 EC (KLIMAX) untuk 2026-11 adalah 1.58 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "KNOMRH2",
+      "product_name": "CPN Pak Tani (KNO3 merah)",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi CPN Pak Tani (KNO3 merah) (KNOMRH2) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 6 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "KNOPTH1",
+      "product_name": "PN Pak Tani (KNO3 putih kristal)",
+      "month": "2026-11",
+      "predicted_units": 13.8613,
+      "previous_month_units": 6,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi PN Pak Tani (KNO3 putih kristal) (KNOPTH1) untuk 2026-11 adalah 13.86 unit jual. Bulan 2026-10 mencatat 6 unit."
+    },
+    {
+      "sku": "KNOPTH2",
+      "product_name": "PN Pak Tani (KNO3 putih prill)",
+      "month": "2026-11",
+      "predicted_units": 4.9742,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi PN Pak Tani (KNO3 putih prill) (KNOPTH2) untuk 2026-11 adalah 4.97 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "KONUP",
+      "product_name": "Konup 480 SL",
+      "month": "2026-11",
+      "predicted_units": 10.5207,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Konup 480 SL (KONUP) untuk 2026-11 adalah 10.52 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "KOVINPLUS",
+      "product_name": "Kovin Plus 80P",
+      "month": "2026-11",
+      "predicted_units": 63.2273,
+      "previous_month_units": 111,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kovin Plus 80P (KOVINPLUS) untuk 2026-11 adalah 63.23 unit jual. Bulan 2026-10 mencatat 111 unit."
+    },
+    {
+      "sku": "KRESNABAT40",
+      "product_name": "Kresnabat 50 WP",
+      "month": "2026-11",
+      "predicted_units": 0.8042,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kresnabat 50 WP (KRESNABAT40) untuk 2026-11 adalah 0.80 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "KRESNATOP",
+      "product_name": "Kresnatop 500 SC",
+      "month": "2026-11",
+      "predicted_units": 9.9553,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kresnatop 500 SC (KRESNATOP) untuk 2026-11 adalah 9.96 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "KRSLN",
+      "product_name": "Kreslon 480 EC",
+      "month": "2026-11",
+      "predicted_units": 9.1138,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kreslon 480 EC (KRSLN) untuk 2026-11 adalah 9.11 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "KRSNCD",
+      "product_name": "Kresnacid 250 EC",
+      "month": "2026-11",
+      "predicted_units": 10.0134,
+      "previous_month_units": 15,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Kresnacid 250 EC (KRSNCD) untuk 2026-11 adalah 10.01 unit jual. Bulan 2026-10 mencatat 15 unit."
+    },
+    {
+      "sku": "KRTBRN",
+      "product_name": "Karate Plus Boroni",
+      "month": "2026-11",
+      "predicted_units": 5.3849,
+      "previous_month_units": 5,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Karate Plus Boroni (KRTBRN) untuk 2026-11 adalah 5.38 unit jual. Bulan 2026-10 mencatat 5 unit."
+    },
+    {
+      "sku": "KYRS500",
+      "product_name": "Kayaris",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Kayaris (KYRS500) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 11 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "LINDOMIN400",
+      "product_name": "Lindomin 865 SL",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Lindomin 865 SL (LINDOMIN400) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "LIQ",
+      "product_name": "B1 Liquinox",
+      "month": "2026-11",
+      "predicted_units": 5.0943,
+      "previous_month_units": 5,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi B1 Liquinox (LIQ) untuk 2026-11 adalah 5.09 unit jual. Bulan 2026-10 mencatat 5 unit."
+    },
+    {
+      "sku": "M21",
+      "product_name": "M-21 Decomposer",
+      "month": "2026-11",
+      "predicted_units": 5.7119,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi M-21 Decomposer (M21) untuk 2026-11 adalah 5.71 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "MANOHARA1",
+      "product_name": "Manohara",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Manohara (MANOHARA1) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "MANZATE500",
+      "product_name": "Manzate 82 WP",
+      "month": "2026-11",
+      "predicted_units": 7.3358,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Manzate 82 WP (MANZATE500) untuk 2026-11 adalah 7.34 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "MARSHAL25",
+      "product_name": "Marshal 25 DS",
+      "month": "2026-11",
+      "predicted_units": 4.6353,
+      "previous_month_units": 6,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Marshal 25 DS (MARSHAL25) untuk 2026-11 adalah 4.64 unit jual. Bulan 2026-10 mencatat 6 unit."
+    },
+    {
+      "sku": "MARTREX500",
+      "product_name": "Mar-trex 500 EC",
+      "month": "2026-11",
+      "predicted_units": 5.7274,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Mar-trex 500 EC (MARTREX500) untuk 2026-11 adalah 5.73 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "MAXXFOSATE250",
+      "product_name": "Maxxfosate 490 SL",
+      "month": "2026-11",
+      "predicted_units": 12.161,
+      "previous_month_units": 16,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Maxxfosate 490 SL (MAXXFOSATE250) untuk 2026-11 adalah 12.16 unit jual. Bulan 2026-10 mencatat 16 unit."
+    },
+    {
+      "sku": "MAXXIGROB500",
+      "product_name": "Maxxigro B",
+      "month": "2026-11",
+      "predicted_units": 10.623,
+      "previous_month_units": 13,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Maxxigro B (MAXXIGROB500) untuk 2026-11 adalah 10.62 unit jual. Bulan 2026-10 mencatat 13 unit."
+    },
+    {
+      "sku": "MAXXIGROD500",
+      "product_name": "Maxxigro D",
+      "month": "2026-11",
+      "predicted_units": 10.5855,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Maxxigro D (MAXXIGROD500) untuk 2026-11 adalah 10.59 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "MEGAZEB",
+      "product_name": "Megazeb 80 WP",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Megazeb 80 WP (MEGAZEB) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 3 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "MEKARMAP1",
+      "product_name": "MekarMAP",
+      "month": "2026-11",
+      "predicted_units": 14.7132,
+      "previous_month_units": 23,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi MekarMAP (MEKARMAP1) untuk 2026-11 adalah 14.71 unit jual. Bulan 2026-10 mencatat 23 unit."
+    },
+    {
+      "sku": "METAZEB1",
+      "product_name": "Metazeb 80 WP",
+      "month": "2026-11",
+      "predicted_units": 36.371,
+      "previous_month_units": 45,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Metazeb 80 WP (METAZEB1) untuk 2026-11 adalah 36.37 unit jual. Bulan 2026-10 mencatat 45 unit."
+    },
+    {
+      "sku": "MGSULFATE",
+      "product_name": "Magnesium Sulfat Pak Tani",
+      "month": "2026-11",
+      "predicted_units": 5.5791,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Magnesium Sulfat Pak Tani (MGSULFATE) untuk 2026-11 adalah 5.58 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "MIPCINTA100",
+      "product_name": "Mipcinta 50 WP",
+      "month": "2026-11",
+      "predicted_units": 39.4014,
+      "previous_month_units": 47,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Mipcinta 50 WP (MIPCINTA100) untuk 2026-11 adalah 39.40 unit jual. Bulan 2026-10 mencatat 47 unit."
+    },
+    {
+      "sku": "MKP1",
+      "product_name": "MKP Pak Tani",
+      "month": "2026-11",
+      "predicted_units": 104.675,
+      "previous_month_units": 115,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi MKP Pak Tani (MKP1) untuk 2026-11 adalah 104.67 unit jual. Bulan 2026-10 mencatat 115 unit."
+    },
+    {
+      "sku": "MOLASE",
+      "product_name": "Molase",
+      "month": "2026-11",
+      "predicted_units": 16.092,
+      "previous_month_units": 19,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Molase (MOLASE) untuk 2026-11 adalah 16.09 unit jual. Bulan 2026-10 mencatat 19 unit."
+    },
+    {
+      "sku": "MST 2L",
+      "product_name": "Misty Hand Sprayer",
+      "month": "2026-11",
+      "predicted_units": 2.4823,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Misty Hand Sprayer (MST 2L) untuk 2026-11 adalah 2.48 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "MTDR",
+      "product_name": "Matador 25 EC",
+      "month": "2026-11",
+      "predicted_units": 3.8815,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Matador 25 EC (MTDR) untuk 2026-11 adalah 3.88 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "MTSLNDO",
+      "product_name": "Metsulindo Plus 80WP",
+      "month": "2026-11",
+      "predicted_units": 6.0082,
+      "previous_month_units": 5,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Metsulindo Plus 80WP (MTSLNDO) untuk 2026-11 adalah 6.01 unit jual. Bulan 2026-10 mencatat 5 unit."
+    },
+    {
+      "sku": "NOXONE1L",
+      "product_name": "Noxone 276 SL",
+      "month": "2026-11",
+      "predicted_units": 1.0107,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Noxone 276 SL (NOXONE1L) untuk 2026-11 adalah 1.01 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 5 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "NPKAMONG5",
+      "product_name": "NPK Among Tani",
+      "month": "2026-11",
+      "predicted_units": 2.4288,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi NPK Among Tani (NPKAMONG5) untuk 2026-11 adalah 2.43 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "NPKM1",
+      "product_name": "NPK Mutiara",
+      "month": "2026-11",
+      "predicted_units": 26.2197,
+      "previous_month_units": 42,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi NPK Mutiara (NPKM1) untuk 2026-11 adalah 26.22 unit jual. Bulan 2026-10 mencatat 42 unit."
+    },
+    {
+      "sku": "NPKMGRW",
+      "product_name": "NPK Mutiara GROWER",
+      "month": "2026-11",
+      "predicted_units": 0.9254,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi NPK Mutiara GROWER (NPKMGRW) untuk 2026-11 adalah 0.93 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "NPKPT",
+      "product_name": "NPK Pak Tani",
+      "month": "2026-11",
+      "predicted_units": 22.9104,
+      "previous_month_units": 27,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi NPK Pak Tani (NPKPT) untuk 2026-11 adalah 22.91 unit jual. Bulan 2026-10 mencatat 27 unit."
+    },
+    {
+      "sku": "NPKTWN1",
+      "product_name": "NPK Cap Tawon",
+      "month": "2026-11",
+      "predicted_units": 13.7637,
+      "previous_month_units": 19,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi NPK Cap Tawon (NPKTWN1) untuk 2026-11 adalah 13.76 unit jual. Bulan 2026-10 mencatat 19 unit."
+    },
+    {
+      "sku": "NPKYRML",
+      "product_name": "NPK YaraMila",
+      "month": "2026-11",
+      "predicted_units": 15.1445,
+      "previous_month_units": 21,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi NPK YaraMila (NPKYRML) untuk 2026-11 adalah 15.14 unit jual. Bulan 2026-10 mencatat 21 unit."
+    },
+    {
+      "sku": "NRDX",
+      "product_name": "Nordox 56 WP",
+      "month": "2026-11",
+      "predicted_units": 5.6499,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Nordox 56 WP (NRDX) untuk 2026-11 adalah 5.65 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "NTVK",
+      "product_name": "Nativo 75 WG",
+      "month": "2026-11",
+      "predicted_units": 31.8569,
+      "previous_month_units": 37,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Nativo 75 WG (NTVK) untuk 2026-11 adalah 31.86 unit jual. Bulan 2026-10 mencatat 37 unit."
+    },
+    {
+      "sku": "NUGRASS",
+      "product_name": "Nugrass 69 EC",
+      "month": "2026-11",
+      "predicted_units": 8.896,
+      "previous_month_units": 9,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Nugrass 69 EC (NUGRASS) untuk 2026-11 adalah 8.90 unit jual. Bulan 2026-10 mencatat 9 unit."
+    },
+    {
+      "sku": "PAKETAG",
+      "product_name": "Paket AG Buah dan Tumbuh",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tanpa_penjualan_tercatat",
+      "narrative": "Prediksi Paket AG Buah dan Tumbuh (PAKETAG) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 0 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "PAKETBUAH250",
+      "product_name": "Paket Pembuahan",
+      "month": "2026-11",
+      "predicted_units": 2.6676,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Paket Pembuahan (PAKETBUAH250) untuk 2026-11 adalah 2.67 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 7 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "PAKETGDSL",
+      "product_name": "Paket Gandasil B dan D",
+      "month": "2026-11",
+      "predicted_units": 0.7854,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Paket Gandasil B dan D (PAKETGDSL) untuk 2026-11 adalah 0.79 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "PAKETGNRTF",
+      "product_name": "Paket Generatif",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Paket Generatif (PAKETGNRTF) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "PAKETTUMBUH250",
+      "product_name": "Paket Pertumbuhan",
+      "month": "2026-11",
+      "predicted_units": 6.2515,
+      "previous_month_units": 6,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Paket Pertumbuhan (PAKETTUMBUH250) untuk 2026-11 adalah 6.25 unit jual. Bulan 2026-10 mencatat 6 unit."
+    },
+    {
+      "sku": "PEGASUS80",
+      "product_name": "Pegasus 500 SC",
+      "month": "2026-11",
+      "predicted_units": 1.8372,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Pegasus 500 SC (PEGASUS80) untuk 2026-11 adalah 1.84 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "PETROKUM100",
+      "product_name": "Petrokum 0,005 BB",
+      "month": "2026-11",
+      "predicted_units": 23.059,
+      "previous_month_units": 27,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Petrokum 0,005 BB (PETROKUM100) untuk 2026-11 adalah 23.06 unit jual. Bulan 2026-10 mencatat 27 unit."
+    },
+    {
+      "sku": "PLENUM25",
+      "product_name": "Plenum 50 WG",
+      "month": "2026-11",
+      "predicted_units": 11.6306,
+      "previous_month_units": 11,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Plenum 50 WG (PLENUM25) untuk 2026-11 adalah 11.63 unit jual. Bulan 2026-10 mencatat 11 unit."
+    },
+    {
+      "sku": "PLYBG15",
+      "product_name": "Polybag Tanaman 15x15",
+      "month": "2026-11",
+      "predicted_units": 11.8409,
+      "previous_month_units": 13,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Polybag Tanaman 15x15 (PLYBG15) untuk 2026-11 adalah 11.84 unit jual. Bulan 2026-10 mencatat 13 unit."
+    },
+    {
+      "sku": "PLYBG20",
+      "product_name": "Polybag Tanaman 20x20",
+      "month": "2026-11",
+      "predicted_units": 2.6463,
+      "previous_month_units": 4,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Polybag Tanaman 20x20 (PLYBG20) untuk 2026-11 adalah 2.65 unit jual. Bulan 2026-10 mencatat 4 unit."
+    },
+    {
+      "sku": "PLYBG25",
+      "product_name": "Polybag Tanaman 25x25",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Polybag Tanaman 25x25 (PLYBG25) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "PLYBG30",
+      "product_name": "Polybag Tanaman 30x30",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Polybag Tanaman 30x30 (PLYBG30) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "PLYBG35",
+      "product_name": "Polybag Tanaman 35x35",
+      "month": "2026-11",
+      "predicted_units": 37.1317,
+      "previous_month_units": 40,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Polybag Tanaman 35x35 (PLYBG35) untuk 2026-11 adalah 37.13 unit jual. Bulan 2026-10 mencatat 40 unit."
+    },
+    {
+      "sku": "PLYBG40",
+      "product_name": "Polybag Tanaman 40x40",
+      "month": "2026-11",
+      "predicted_units": 1.0693,
+      "previous_month_units": 1,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Polybag Tanaman 40x40 (PLYBG40) untuk 2026-11 adalah 1.07 unit jual. Bulan 2026-10 mencatat 1 unit."
+    },
+    {
+      "sku": "PLYBG45",
+      "product_name": "Polybag Tanaman 45x45",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Polybag Tanaman 45x45 (PLYBG45) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 4 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "PLYBG50",
+      "product_name": "Polybag Tanaman 50x50",
+      "month": "2026-11",
+      "predicted_units": 7.585,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Polybag Tanaman 50x50 (PLYBG50) untuk 2026-11 adalah 7.58 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "POCMF1L",
+      "product_name": "POC Mitra Flora",
+      "month": "2026-11",
+      "predicted_units": 2.224,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi POC Mitra Flora (POCMF1L) untuk 2026-11 adalah 2.22 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "PREVATHON100",
+      "product_name": "Prevathon 50 SC",
+      "month": "2026-11",
+      "predicted_units": 5.5187,
+      "previous_month_units": 5,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Prevathon 50 SC (PREVATHON100) untuk 2026-11 adalah 5.52 unit jual. Bulan 2026-10 mencatat 5 unit."
+    },
+    {
+      "sku": "PTRGNL",
+      "product_name": "Petrogeol 800L",
+      "month": "2026-11",
+      "predicted_units": 10.277,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Petrogeol 800L (PTRGNL) untuk 2026-11 adalah 10.28 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "RADOCKCL",
+      "product_name": "Radoc 500 EC",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Radoc 500 EC (RADOCKCL) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 2 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "RDPB",
+      "product_name": "Roundup 486 SL",
+      "month": "2026-11",
+      "predicted_units": 52.0927,
+      "previous_month_units": 63,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Roundup 486 SL (RDPB) untuk 2026-11 adalah 52.09 unit jual. Bulan 2026-10 mencatat 63 unit."
+    },
+    {
+      "sku": "RDPK",
+      "product_name": "Roundup 486 SL",
+      "month": "2026-11",
+      "predicted_units": 2.7721,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Roundup 486 SL (RDPK) untuk 2026-11 adalah 2.77 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "RDSTR100",
+      "product_name": "Rudstar 250 EC",
+      "month": "2026-11",
+      "predicted_units": 4.1067,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Rudstar 250 EC (RDSTR100) untuk 2026-11 adalah 4.11 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 11 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "RGNT",
+      "product_name": "Regent 50 EC",
+      "month": "2026-11",
+      "predicted_units": 7.8692,
+      "previous_month_units": 14,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Regent 50 EC (RGNT) untuk 2026-11 adalah 7.87 unit jual. Bulan 2026-10 mencatat 14 unit."
+    },
+    {
+      "sku": "RGNTB",
+      "product_name": "Regent 50 EC",
+      "month": "2026-11",
+      "predicted_units": 24.1259,
+      "previous_month_units": 27,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Regent 50 EC (RGNTB) untuk 2026-11 adalah 24.13 unit jual. Bulan 2026-10 mencatat 27 unit."
+    },
+    {
+      "sku": "RIOVIL100",
+      "product_name": "Riovil 50 SC",
+      "month": "2026-11",
+      "predicted_units": 7.5643,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Riovil 50 SC (RIOVIL100) untuk 2026-11 adalah 7.56 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "RMPS100",
+      "product_name": "Rumpas 120 EW",
+      "month": "2026-11",
+      "predicted_units": 7.4274,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Rumpas 120 EW (RMPS100) untuk 2026-11 adalah 7.43 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "SAMITE100",
+      "product_name": "Samite 135 EC",
+      "month": "2026-11",
+      "predicted_units": 9.6271,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Samite 135 EC (SAMITE100) untuk 2026-11 adalah 9.63 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "SAPPORO100",
+      "product_name": "Sapporo 52 EC",
+      "month": "2026-11",
+      "predicted_units": 51.0026,
+      "previous_month_units": 46,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Sapporo 52 EC (SAPPORO100) untuk 2026-11 adalah 51.00 unit jual. Bulan 2026-10 mencatat 46 unit."
+    },
+    {
+      "sku": "SCR80",
+      "product_name": "Score 250 EC",
+      "month": "2026-11",
+      "predicted_units": 5.783,
+      "previous_month_units": 6,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Score 250 EC (SCR80) untuk 2026-11 adalah 5.78 unit jual. Bulan 2026-10 mencatat 6 unit."
+    },
+    {
+      "sku": "SDMTHRN",
+      "product_name": "Sidamethrin 50 EC",
+      "month": "2026-11",
+      "predicted_units": 15.4017,
+      "previous_month_units": 23,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Sidamethrin 50 EC (SDMTHRN) untuk 2026-11 adalah 15.40 unit jual. Bulan 2026-10 mencatat 23 unit."
+    },
+    {
+      "sku": "SEETOP1L",
+      "product_name": "See Top 525 SL",
+      "month": "2026-11",
+      "predicted_units": 0.7043,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi See Top 525 SL (SEETOP1L) untuk 2026-11 adalah 0.70 unit jual. Bulan 2026-10 mencatat 0 unit."
+    },
+    {
+      "sku": "SERENDY",
+      "product_name": "Serendy 28 WP",
+      "month": "2026-11",
+      "predicted_units": 4.0602,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Serendy 28 WP (SERENDY) untuk 2026-11 adalah 4.06 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 3 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "SIDAFOS1L",
+      "product_name": "Sidafos 480 SL",
+      "month": "2026-11",
+      "predicted_units": 9.1737,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Sidafos 480 SL (SIDAFOS1L) untuk 2026-11 adalah 9.17 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "SIDATAN400",
+      "product_name": "Sidatan 410 SL",
+      "month": "2026-11",
+      "predicted_units": 6.6694,
+      "previous_month_units": 7,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Sidatan 410 SL (SIDATAN400) untuk 2026-11 adalah 6.67 unit jual. Bulan 2026-10 mencatat 7 unit."
+    },
+    {
+      "sku": "SPONTAN",
+      "product_name": "Spontan 400 SL",
+      "month": "2026-11",
+      "predicted_units": 10.9433,
+      "previous_month_units": 12,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Spontan 400 SL (SPONTAN) untuk 2026-11 adalah 10.94 unit jual. Bulan 2026-10 mencatat 12 unit."
+    },
+    {
+      "sku": "SPONTANKING",
+      "product_name": "Spontan King 400 SL",
+      "month": "2026-11",
+      "predicted_units": 5.9836,
+      "previous_month_units": 8,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Spontan King 400 SL (SPONTANKING) untuk 2026-11 adalah 5.98 unit jual. Bulan 2026-10 mencatat 8 unit."
+    },
+    {
+      "sku": "SPRFS100",
+      "product_name": "Superfos 550 EC",
+      "month": "2026-11",
+      "predicted_units": 1.0244,
+      "previous_month_units": 0,
+      "days_in_target_month": 30,
+      "history_status": "riwayat_penjualan_jarang",
+      "narrative": "Prediksi Superfos 550 EC (SPRFS100) untuk 2026-11 adalah 1.02 unit jual. Bulan 2026-10 mencatat 0 unit. Riwayat memiliki 9 hari dengan penjualan, sehingga estimasi perlu ditinjau."
+    },
+    {
+      "sku": "STARLON100",
+      "product_name": "Starlon 665 EC",
+      "month": "2026-11",
+      "predicted_units": 7.5092,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Starlon 665 EC (STARLON100) untuk 2026-11 adalah 7.51 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "STRBN100",
+      "product_name": "Starban 585 EC",
+      "month": "2026-11",
+      "predicted_units": 24.781,
+      "previous_month_units": 15,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Starban 585 EC (STRBN100) untuk 2026-11 adalah 24.78 unit jual. Bulan 2026-10 mencatat 15 unit."
+    },
+    {
+      "sku": "SUMO80",
+      "product_name": "Sumo 50 EC",
+      "month": "2026-11",
+      "predicted_units": 23.8691,
+      "previous_month_units": 28,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Sumo 50 EC (SUMO80) untuk 2026-11 adalah 23.87 unit jual. Bulan 2026-10 mencatat 28 unit."
+    },
+    {
+      "sku": "SUPEREL100",
+      "product_name": "Superel 480 SL",
+      "month": "2026-11",
+      "predicted_units": 119.9337,
+      "previous_month_units": 145,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Superel 480 SL (SUPEREL100) untuk 2026-11 adalah 119.93 unit jual. Bulan 2026-10 mencatat 145 unit."
+    },
+    {
+      "sku": "TAMACRON",
+      "product_name": "Tamacron 500 EC",
+      "month": "2026-11",
+      "predicted_units": 3.0489,
+      "previous_month_units": 3,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Tamacron 500 EC (TAMACRON) untuk 2026-11 adalah 3.05 unit jual. Bulan 2026-10 mencatat 3 unit."
+    },
+    {
+      "sku": "TMA400",
+      "product_name": "TMA 6 865 SL",
+      "month": "2026-11",
+      "predicted_units": 7.8964,
+      "previous_month_units": 10,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi TMA 6 865 SL (TMA400) untuk 2026-11 adalah 7.90 unit jual. Bulan 2026-10 mencatat 10 unit."
+    },
+    {
+      "sku": "TPSN",
+      "product_name": "Topsin 500 EC",
+      "month": "2026-11",
+      "predicted_units": 54.3374,
+      "previous_month_units": 47,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Topsin 500 EC (TPSN) untuk 2026-11 adalah 54.34 unit jual. Bulan 2026-10 mencatat 47 unit."
+    },
+    {
+      "sku": "TRICHO500",
+      "product_name": "Tricho-Bact",
+      "month": "2026-11",
+      "predicted_units": 24.6324,
+      "previous_month_units": 32,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Tricho-Bact (TRICHO500) untuk 2026-11 adalah 24.63 unit jual. Bulan 2026-10 mencatat 32 unit."
+    },
+    {
+      "sku": "TROBOS100",
+      "product_name": "Trobos 200 SL",
+      "month": "2026-11",
+      "predicted_units": 153.7751,
+      "previous_month_units": 154,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Trobos 200 SL (TROBOS100) untuk 2026-11 adalah 153.78 unit jual. Bulan 2026-10 mencatat 154 unit."
+    },
+    {
+      "sku": "ULTRDP",
+      "product_name": "Ultradap Pak Tani",
+      "month": "2026-11",
+      "predicted_units": 5.8911,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Ultradap Pak Tani (ULTRDP) untuk 2026-11 adalah 5.89 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "UREA",
+      "product_name": "Urea Curah",
+      "month": "2026-11",
+      "predicted_units": 180.7721,
+      "previous_month_units": 120,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Urea Curah (UREA) untuk 2026-11 adalah 180.77 unit jual. Bulan 2026-10 mencatat 120 unit."
+    },
+    {
+      "sku": "VLGR400",
+      "product_name": "Vulgar 865 SL",
+      "month": "2026-11",
+      "predicted_units": 17.0474,
+      "previous_month_units": 22,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Vulgar 865 SL (VLGR400) untuk 2026-11 adalah 17.05 unit jual. Bulan 2026-10 mencatat 22 unit."
+    },
+    {
+      "sku": "WAUX",
+      "product_name": "Wauxin",
+      "month": "2026-11",
+      "predicted_units": 1.5061,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Wauxin (WAUX) untuk 2026-11 adalah 1.51 unit jual. Bulan 2026-10 mencatat 2 unit."
+    },
+    {
+      "sku": "WINDER100",
+      "product_name": "Winder 100 EC",
+      "month": "2026-11",
+      "predicted_units": 74.3441,
+      "previous_month_units": 70,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Winder 100 EC (WINDER100) untuk 2026-11 adalah 74.34 unit jual. Bulan 2026-10 mencatat 70 unit."
+    },
+    {
+      "sku": "YOUSTICK500",
+      "product_name": "You Stick",
+      "month": "2026-11",
+      "predicted_units": 7.6165,
+      "previous_month_units": 9,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi You Stick (YOUSTICK500) untuk 2026-11 adalah 7.62 unit jual. Bulan 2026-10 mencatat 9 unit."
+    },
+    {
+      "sku": "ZNSO4",
+      "product_name": "Zinkko Pupuk Mikro",
+      "month": "2026-11",
+      "predicted_units": 2.2188,
+      "previous_month_units": 2,
+      "days_in_target_month": 30,
+      "history_status": "tersedia",
+      "narrative": "Prediksi Zinkko Pupuk Mikro (ZNSO4) untuk 2026-11 adalah 2.22 unit jual. Bulan 2026-10 mencatat 2 unit."
+    }
+  ]
+}

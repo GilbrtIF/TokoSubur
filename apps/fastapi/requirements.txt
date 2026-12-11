@@ -7,10 +7,11 @@ python-dotenv>=1.0.1
 python-multipart>=0.0.20
 httpx>=0.28.0
 
-# Forecasting (N-HiTS ONNX Runtime) & Data Wrangling
+# Forecasting (N-HiTS ONNX Runtime), RAG Retrieval & Data Wrangling
 numpy>=2.0.0
 pandas>=2.2.0,<4.0.0
 onnxruntime>=1.20.0
+scikit-learn>=1.5.0
 openpyxl>=3.1.0
 python-calamine>=0.2.0
 

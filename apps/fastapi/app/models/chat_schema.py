@@ -62,3 +62,7 @@ class AIHealthResponse(BaseModel):
     provider: str
     model: str
     fallback_enabled: bool
+    rag_ready: bool = False
+    rag_source: str | None = None
+    sku_count: int = 0
+    forecast_month: str | None = None

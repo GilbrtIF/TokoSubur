@@ -2,7 +2,7 @@
 Unified FastAPI Service — Toko Subur (SuburOnline)
 Menggabungkan seluruh layanan Python / AI / Data Science dalam 1 aplikasi & 1 port (8000):
 1. Forecasting Stok (N-HiTS ONNX Runtime)  -> /api/forecasts/*
-2. AI Business Assistant (Google Gemini)   -> /api/ai/*
+2. AI Business Assistant & RAG Restok      -> /api/ai/*
 3. Data Processing & Stock Import Wrangling -> /api/v1/processing/* & /api/v1/stock-imports/*
 4. Sales Analytics Engine                  -> /sales/*
 """
@@ -64,8 +64,8 @@ def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
         title="Toko Subur - Unified AI, ML & Data FastAPI Service",
         description=(
             "Layanan FastAPI terpadu untuk Toko Pertanian Subur (SuburOnline): "
-            "Forecasting Stok (N-HiTS ONNX), AI Chatbot (Gemini), Data Processing/Wrangling, "
-            "dan Sales Analytics."
+            "Forecasting Stok (N-HiTS ONNX), AI Chatbot & RAG Restok (OpenRouter/Gemini), "
+            "Data Processing/Wrangling, dan Sales Analytics."
         ),
         version="1.0.0",
         docs_url="/docs",
