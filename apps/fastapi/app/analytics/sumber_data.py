@@ -34,6 +34,7 @@ KOLOM = {
         "sku_induk",
         "faktor_ke_induk",
         "hpp",
+        "harga_jual_online",
     ],
     "transaction_items": ["transaction_id", "kanal", "tanggal", "sku", "qty", "revenue"],
     "online_item_financials": ["kanal", "order_date", "sku", "netto", "laba_bersih"],
@@ -130,6 +131,22 @@ def _baca(nama: str, engine: Any, processed_dir: Path) -> pd.DataFrame:
     return tabel
 
 
+def baca_referensi(nama: str, kolom: list[str]) -> pd.DataFrame:
+    """Membaca tabel pendukung yang tidak ikut di-cache Sales Analytics.
+
+    Dipakai oleh import metrik marketplace untuk mengambil daftar produk, mapping
+    teks produk, riwayat harga jual online, dan metrik yang sudah tersimpan.
+    Jika sumbernya CSV dan berkasnya tidak ada, dikembalikan tabel kosong.
+    """
+    engine, processed_dir = _pastikan_sumber()
+    if engine is not None:
+        return pd.read_sql(f"SELECT {', '.join(kolom)} FROM {nama}", engine)
+    berkas = processed_dir / f"{nama}.csv"
+    if not berkas.exists():
+        return pd.DataFrame(columns=kolom)
+    return pd.read_csv(berkas, usecols=kolom)
+
+
 def _sidik_data(engine: Any, processed_dir: Path) -> list[Any]:
     if engine is None:
         return [os.path.getmtime(processed_dir / f"{nama}.csv") for nama in KOLOM]
@@ -142,6 +159,9 @@ def _sidik_data(engine: Any, processed_dir: Path) -> list[Any]:
             (SELECT COUNT(*) FROM online_item_financials),
             (SELECT SUM(laba_bersih) FROM online_item_financials),
             (SELECT COUNT(*) FROM marketplace_metrics),
+            (SELECT SUM(impresi) FROM marketplace_metrics),
+            (SELECT SUM(klik) FROM marketplace_metrics),
+            (SELECT SUM(pesanan) FROM marketplace_metrics),
             (SELECT COUNT(*) FROM product_price_history),
             (SELECT COUNT(*) FROM products),
             (SELECT COUNT(*) FROM bundle_components)

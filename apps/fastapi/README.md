@@ -10,8 +10,8 @@ Satu-satunya layanan **Python + FastAPI** untuk seluruh ekosistem AI, Machine Le
 | :--- | :--- | :--- |
 | **1. Forecasting Stok (`N-HiTS ONNX`)** | `/api/forecasts/*` | Inferensi prediksi stok 186 SKU menggunakan `nhits.onnx` (CPU ONNX Runtime) & sinkronisasi otomatis ke PostgreSQL via Backend Express. |
 | **2. AI Business Assistant (`Gemini`)** | `/api/ai/*` | Chatbot asisten toko pertanian berbasis Google Gemini API (dengan fallback konteks bisnis lokal). |
-| **3. Data Processing & Stock Import** | `/api/v1/processing/*` & `/api/v1/stock-imports/*` | Pipeline *data wrangling* arsip ZIP dataset lengkap (17 tabel) serta preview normalisasi file Import Stok (`.csv`/`.xlsx`/`.xls`). |
-| **4. Sales Analytics Engine** | `/sales/*` | Kalkulasi analitik penjualan mendalam, margin laba bersih online/offline, metrik konversi marketplace, & ekspor laporan `.xlsx`. |
+| **3. Data Processing, Import Stok & Import Metrik** | `/api/v1/processing/*`, `/api/v1/stock-imports/*`, `/api/v1/marketplace-metrics/*` | Pipeline *data wrangling* arsip ZIP dataset lengkap (17 tabel), preview normalisasi file Import Stok, dan preview file Import Metrik Marketplace (`.csv`/`.xlsx`/`.xls`). |
+| **4. Sales Analytics Engine** | `/sales/*` | Kalkulasi analitik penjualan, margin laba bersih online/offline, metrik konversi marketplace, dan pencarian produk TF-IDF di peringkat produk. |
 
 ---
 
@@ -27,7 +27,7 @@ apps/fastapi/
 │   ├── api/                        # Router /api/forecasts/* & /api/ai/*
 │   ├── models/                     # Skema Pydantic Forecasting & AI Chat
 │   ├── services/                   # Engine ONNX Runtime, klien Backend Express, & Gemini LLM
-│   ├── data_processing/            # Engine Data Wrangling ZIP & Stock Import Preview (/api/v1/*)
+│   ├── data_processing/            # Engine Data Wrangling ZIP, Import Stok & Import Metrik Preview (/api/v1/*)
 │   └── analytics/                  # Engine Sales Analytics (/sales/*)
 ├── tests/                          # Unit & API tests terpadu
 ├── Dockerfile                      # 1 Dockerfile siap deploy ke Railway / Cloud Run
