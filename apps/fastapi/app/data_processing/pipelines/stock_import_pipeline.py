@@ -180,6 +180,13 @@ def _normalize_date(value: Any) -> str | None:
 
 def _normalize_quantity(value: Any) -> int | float | None:
     """Mengubah kuantitas menjadi angka tanpa memaksakan nilai default."""
+    # Restok barang induk boleh ditulis dalam karung, misalnya "1 karung".
+    # Angkanya saja yang diambil; Express mengalikan dengan isi per karung.
+    if isinstance(value, str):
+        sacks = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s+karung\s*", value, flags=re.IGNORECASE)
+        if sacks:
+            value = sacks.group(1).replace(",", ".")
+
     parsed = parse_number(value)
 
     if _is_missing(parsed):
@@ -260,12 +267,16 @@ def _record_change(
 def run_stock_import_pipeline(
     content: bytes,
     filename: str,
+    allow_empty_rows: bool = False,
 ) -> dict[str, Any]:
     """
     Membaca dan menormalisasi satu file import stok.
 
     Fungsi ini hanya melakukan parsing dan normalisasi.
     Tidak mengakses database maupun menerapkan aturan bisnis stok.
+
+    ``allow_empty_rows`` dipakai saat file berisi data di sheet Pemecahan atau
+    Rakit Paket: sheet pertama (Masuk Keluar) boleh kosong.
     """
     if not content:
         raise StockImportPipelineError(
@@ -297,6 +308,9 @@ def run_stock_import_pipeline(
         ) from exc
 
     if source.empty or source.shape[0] < 2:
+        if allow_empty_rows:
+            return _empty_result(filename)
+
         raise StockImportPipelineError(
             "EMPTY_DATA",
             "Berkas tidak memiliki baris data.",
@@ -454,6 +468,9 @@ def run_stock_import_pipeline(
             }
         )
 
+    if not result_rows and allow_empty_rows:
+        return _empty_result(filename, header_mapping)
+
     if not result_rows:
         raise StockImportPipelineError(
             "EMPTY_DATA",
@@ -478,4 +495,20 @@ def run_stock_import_pipeline(
         },
         "rows": result_rows,
         "changeLog": change_log.to_dict(orient="records"),
+    }
+
+
+def _empty_result(filename: str, header_mapping: dict[str, str] | None = None) -> dict[str, Any]:
+    """Hasil tanpa baris Masuk Keluar, untuk file yang hanya berisi pemecahan atau rakit paket."""
+    return {
+        "fileName": filename,
+        "headerMapping": header_mapping or {},
+        "summary": {
+            "totalRows": 0,
+            "rowsWithChanges": 0,
+            "rowsWithErrors": 0,
+            "changeCount": 0,
+        },
+        "rows": [],
+        "changeLog": [],
     }
