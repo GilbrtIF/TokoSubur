@@ -1,81 +1,54 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const XLSX = require('xlsx');
 const repository = require('../src/repositories/marketplaceMetricsRepository');
 const db = require('../src/config/db');
 const service = require('../src/services/marketplaceMetricsService');
+const processing = require('../src/integrations/dataProcessingClient');
 
-const references = { products: [{ sku: 'SKU1', nama: 'Produk Satu', harga_jual_online: '100.00' }],
-  mappings: [], channels: [{ kanal: 'Shopee' }], priceHistory: [] };
-
-const stubReferences = (t) => {
-  t.mock.method(repository, 'findReferences', async () => references);
-  t.mock.method(repository, 'findExistingKeys', async () => []);
-  t.mock.method(repository, 'findSourceRows', async () => []);
-};
-
-const csv = (lines) => ({ originalname: 'metrik.csv', buffer: Buffer.from([
-  'periode_mulai,periode_akhir,kanal,sku,impresi,klik,pesanan,rating,jumlah_ulasan,harga_tayang',
-  ...lines,
-].join('\n')) });
-
-test('preview memisahkan baris baru, duplikat, dan nilai tidak valid', async (t) => {
-  stubReferences(t);
-  const file = csv([
-    '2026-11-01,2026-11-30,Shopee,SKU1,100,20,2,4.5,10,100',
-    '2026-11-01,2026-11-30,Shopee,SKU1,100,20,2,4.5,10,100',
-    '2026-12-01,2026-12-31,Shopee,SKU1,-1,20,2,4.5,10,100',
-  ]);
-  const result = await service.previewImport(file);
-  assert.deepEqual([result.total, result.valid, result.duplicate, result.invalid], [3, 1, 1, 1]);
-  assert.match(result.rows[2].reason, /Impresi/);
+const file = { originalname: 'metrik.csv', buffer: Buffer.from('test upload') };
+const metric = (status = 'valid') => ({ rowNumber: 2, sheet: 'Shopee', status,
+  reason: status === 'invalid' ? 'Impresi tidak valid' : null,
+  values: { produk: 'Produk Satu', sku: 'SKU1', periode: '2026-11', periode_mulai: '2026-11-01',
+    periode_akhir: '2026-11-30', kanal: 'Shopee', impresi: 0, klik: 0, pesanan: 0,
+    rating: null, jumlah_ulasan: null, harga_tayang: 78168, aturan_sku: 'nama produk', sku_inferred: true },
+  warnings: [{ message: 'Rating belum tersedia' }], suggestions: [],
 });
 
-test('preview menolak kolom wajib yang hilang dan tanggal yang tidak valid', async (t) => {
-  stubReferences(t);
-  await assert.rejects(service.previewImport({ originalname: 'kosong.csv', buffer: Buffer.from('kanal,sku\nShopee,SKU1') }), /Kolom wajib/);
-  const result = await service.previewImport(csv(['2026-02-30,2026-02-28,Shopee,SKU1,100,20,2,,,']));
-  assert.equal(result.invalid, 1);
-  assert.match(result.rows[0].reason, /Periode/);
-});
-
-test('referensi kosong tetap menghasilkan bentuk data lengkap', async () => {
-  assert.deepEqual(await repository.findReferences([]), {
-    products: [], mappings: [], channels: [], priceHistory: [],
+test('preview meneruskan file dan kanal dan mempertahankan nilai nol/null dari FastAPI', async (t) => {
+  t.mock.method(processing, 'previewMarketplaceMetrics', async (upload, kanal) => {
+    assert.equal(upload, file); assert.equal(kanal, 'Shopee');
+    return { rows: [metric(), metric('duplicate'), metric('invalid')], skippedSheets: ['Petunjuk'] };
   });
+  const result = await service.previewImport(file, 'Shopee');
+  assert.deepEqual([result.total, result.valid, result.duplicate, result.invalid], [3, 1, 1, 1]);
+  assert.equal(result.rows[0].periodeMulai, '2026-11-01');
+  assert.equal(result.rows[0].rating, null);
+  assert.equal(result.rows[0].impresi, 0);
+  assert.equal(result.rows[0].hargaTayang, 78168);
+  assert.equal(result.rows[0].warnings[0].message, 'Rating belum tersedia');
 });
 
-test('preview mengenali identitas yang sudah tersimpan sebagai duplikat', async (t) => {
-  stubReferences(t);
-  t.mock.method(repository, 'findExistingKeys', async () => [{ periode: '2026-11', kanal: 'Shopee', sku: 'SKU1' }]);
-  const result = await service.previewImport(csv(['2026-11-01,2026-11-30,Shopee,SKU1,100,20,2,,,']));
-  assert.equal(result.duplicate, 1);
-  assert.equal(result.valid, 0);
+test('commit memvalidasi ulang dan menghitung konflik database sebagai duplikat', async (t) => {
+  let calls = 0;
+  t.mock.method(processing, 'previewMarketplaceMetrics', async () => {
+    calls += 1;
+    return { rows: calls === 1 ? [metric(), metric()] : [metric(), metric('invalid')] };
+  });
+  t.mock.method(repository, 'insertRows', async (rows, filename) => {
+    assert.equal(rows.length, 1); assert.equal(rows[0].sku, 'SKU1');
+    assert.equal(filename, file.originalname); return 0;
+  });
+  await service.previewImport(file, 'Shopee');
+  const result = await service.commitImport(file, 'Shopee');
+  assert.equal(calls, 2);
+  assert.deepEqual([result.inserted, result.duplicate, result.invalid], [0, 1, 1]);
 });
 
-test('commit hanya menyimpan baris valid dan melaporkan hasil', async (t) => {
-  stubReferences(t);
-  let insertedRows;
-  t.mock.method(repository, 'insertRows', async (rows) => { insertedRows = rows; return rows.length; });
-  const result = await service.commitImport(csv(['2026-11-01,2026-11-30,Shopee,SKU1,100,20,2,,,']));
-  assert.equal(result.inserted, 1);
-  assert.equal(insertedRows[0].sku, 'SKU1');
-  assert.equal(insertedRows[0].periode, '2026-11');
-});
-
-test('workbook multi-sheet dibaca tanpa menggabungkan identitas baris', async (t) => {
-  stubReferences(t);
-  const workbook = XLSX.utils.book_new();
-  const columns = ['Periode Mulai', 'Periode Akhir', 'Kanal', 'SKU / Nama Produk', 'Impresi', 'Klik / Pengunjung', 'Pesanan'];
-  ['Sheet A', 'Sheet B'].forEach((name) => XLSX.utils.book_append_sheet(workbook,
-    XLSX.utils.aoa_to_sheet([columns, ['2026-11-01', '2026-11-30', 'Shopee', 'SKU1', 100, 20, 2]]), name));
-  const file = { originalname: 'metrik.xlsx', buffer: XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' }) };
-  const result = await service.previewImport(file);
-  assert.equal(result.total, 2);
-  assert.equal(result.valid, 1);
-  assert.equal(result.duplicate, 1);
-  assert.equal(result.rows[0].sheet, 'Sheet A');
-  assert.equal(result.rows[1].sheet, 'Sheet B');
+test('kegagalan FastAPI tidak menulis data', async (t) => {
+  t.mock.method(processing, 'previewMarketplaceMetrics', async () => { throw new Error('FastAPI tidak tersedia'); });
+  const insert = t.mock.method(repository, 'insertRows', async () => 1);
+  await assert.rejects(service.commitImport(file, 'Shopee'), /FastAPI tidak tersedia/);
+  assert.equal(insert.mock.callCount(), 0);
 });
 
 test('agregasi menghitung rasio dari total dan median konversi produk', async (t) => {

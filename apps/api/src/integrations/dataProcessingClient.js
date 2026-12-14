@@ -192,6 +192,11 @@ const previewStockImport = async (file) => {
     );
   }
 
+  const isRecord = (value) =>
+    value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isNonNegativeInteger = (value) =>
+    Number.isSafeInteger(value) && value >= 0;
+
   const summary = payload && payload.summary;
   const rows = payload && payload.rows;
 
@@ -203,32 +208,94 @@ const previewStockImport = async (file) => {
   ];
 
   const validSummary =
-    summary &&
+    isRecord(summary) &&
     requiredSummaryFields.every(
-      (field) =>
-        Number.isInteger(summary[field]) &&
-        summary[field] >= 0
+      (field) => isNonNegativeInteger(summary[field])
     );
 
   const validRows =
     Array.isArray(rows) &&
     rows.every(
       (row) =>
-        row &&
-        typeof row === 'object' &&
-        Number.isInteger(row.rowNumber) &&
-        row.values &&
-        typeof row.values === 'object' &&
-        row.rawValues &&
-        typeof row.rawValues === 'object' &&
+        isRecord(row) &&
+        Number.isSafeInteger(row.rowNumber) &&
+        row.rowNumber > 0 &&
+        isRecord(row.values) &&
+        isRecord(row.rawValues) &&
         Array.isArray(row.errors)
     );
 
-  const validHeaderMapping =
-    payload &&
-    payload.headerMapping &&
-    typeof payload.headerMapping === 'object' &&
-    !Array.isArray(payload.headerMapping);
+  const validIssue = (issue) =>
+    isRecord(issue) &&
+    typeof issue.field === 'string' &&
+    typeof issue.code === 'string' &&
+    typeof issue.message === 'string';
+
+  const validMovement = (movement) =>
+    isRecord(movement) &&
+    typeof movement.tanggal === 'string' &&
+    typeof movement.sku === 'string' &&
+    movement.sku.trim() !== '' &&
+    typeof movement.jenis === 'string' &&
+    Number.isFinite(movement.qty) &&
+    movement.qty !== 0;
+
+  const validTransferRow = (row, expectedSheet) =>
+    isRecord(row) &&
+    row.sheet === expectedSheet &&
+    Number.isSafeInteger(row.rowNumber) &&
+    row.rowNumber > 0 &&
+    ['valid', 'invalid', 'duplicate'].includes(row.status) &&
+    (row.reason === null || typeof row.reason === 'string') &&
+    isRecord(row.values) &&
+    isRecord(row.rawValues) &&
+    Array.isArray(row.movements) &&
+    Array.isArray(row.errors) &&
+    Array.isArray(row.warnings) &&
+    Array.isArray(row.suggestions) &&
+    row.movements.every(validMovement) &&
+    row.errors.every(validIssue) &&
+    row.warnings.every(validIssue) &&
+    row.suggestions.every((suggestion) =>
+      isRecord(suggestion) &&
+      typeof suggestion.sku === 'string' &&
+      (suggestion.nama === null || suggestion.nama === undefined ||
+        typeof suggestion.nama === 'string')) &&
+    (row.status === 'valid' ? row.movements.length > 0 : row.movements.length === 0);
+
+  const splitRows = payload && payload.splitRows;
+  const assemblyRows = payload && payload.assemblyRows;
+  const validSplitRows = Array.isArray(splitRows) &&
+    splitRows.every((row) => validTransferRow(row, 'Pemecahan'));
+  const validAssemblyRows = Array.isArray(assemblyRows) &&
+    assemblyRows.every((row) => validTransferRow(row, 'Rakit Paket'));
+
+  const transferSummaryFields = [
+    'totalRows', 'valid', 'invalid', 'duplicate', 'rowsWithWarnings', 'movements',
+  ];
+  const validTransferSheetSummary = (sheetSummary, sheetRows) => {
+    if (!isRecord(sheetSummary) || !transferSummaryFields.every((field) =>
+      isNonNegativeInteger(sheetSummary[field]))) return false;
+
+    const actual = {
+      totalRows: sheetRows.length,
+      valid: sheetRows.filter((row) => row.status === 'valid').length,
+      invalid: sheetRows.filter((row) => row.status === 'invalid').length,
+      duplicate: sheetRows.filter((row) => row.status === 'duplicate').length,
+      rowsWithWarnings: sheetRows.filter((row) => row.warnings.length > 0).length,
+      movements: sheetRows.reduce((total, row) => total + row.movements.length, 0),
+    };
+    return transferSummaryFields.every((field) => sheetSummary[field] === actual[field]);
+  };
+  const transferSummary = payload && payload.transferSummary;
+  const validTransferSummary =
+    validSplitRows &&
+    validAssemblyRows &&
+    isRecord(transferSummary) &&
+    validTransferSheetSummary(transferSummary.pemecahan, splitRows) &&
+    validTransferSheetSummary(transferSummary.rakitPaket, assemblyRows);
+
+  const validHeaderMapping = payload && isRecord(payload.headerMapping);
 
   if (
     !payload ||
@@ -236,7 +303,11 @@ const previewStockImport = async (file) => {
     !validHeaderMapping ||
     !validSummary ||
     !validRows ||
-    !Array.isArray(payload.changeLog)
+    !Array.isArray(payload.changeLog) ||
+    !validSplitRows ||
+    !validAssemblyRows ||
+    !validTransferSummary ||
+    !Array.isArray(payload.transferChangeLog)
   ) {
     throw new ServiceUnavailableError(
       'Respons preview import stok dari Data Processing tidak sesuai kontrak API.',
@@ -280,7 +351,31 @@ const downloadTable = (serviceRunId, tableName) =>
     `/api/v1/processing/runs/${encodeURIComponent(serviceRunId)}/tables/${encodeURIComponent(tableName)}`
   );
 
+const previewMarketplaceMetrics = async (file, kanal) => {
+  if (!file || !Buffer.isBuffer(file.buffer)) {
+    throw new ClientError('Berkas metrik wajib diunggah pada field file.', 400);
+  }
+  const form = new FormData();
+  form.append('file', new File([file.buffer], file.originalname, {
+    type: file.mimetype || 'application/octet-stream',
+  }));
+  if (kanal) form.append('kanal', kanal);
+  const response = await request('/api/v1/marketplace-metrics/preview', { method: 'POST', body: form });
+  const payload = await parseJson(response);
+  if (!response.ok) throwRemoteError(response.status, payload, 'FastAPI gagal memproses metrik marketplace.');
+  if (!payload || !payload.summary || !Array.isArray(payload.rows)
+    || payload.rows.some((row) => !row || !row.values || !Number.isInteger(row.rowNumber)
+      || !['valid', 'invalid', 'duplicate'].includes(row.status)
+      || (row.status === 'valid' && (!row.values.sku || !row.values.kanal || !row.values.periode
+        || !row.values.periode_mulai || !row.values.periode_akhir
+        || ['impresi', 'klik', 'pesanan'].some((key) => !Number.isInteger(row.values[key]) || row.values[key] < 0))))) {
+    throw new ServiceUnavailableError('Format respons metrik FastAPI tidak sesuai.', 502);
+  }
+  return payload;
+};
+
 module.exports = {
+  previewMarketplaceMetrics,
   isConfigured,
   createProcessingRun,
   previewStockImport,

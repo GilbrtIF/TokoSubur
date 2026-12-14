@@ -12,7 +12,7 @@ function SalesImportFooter({
   onSave,
 }) {
   return (
-    <div className="flex shrink-0 flex-col-reverse items-stretch gap-2 border-t border-gray-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+    <div className="flex shrink-0 flex-col-reverse items-stretch gap-2 border-t border-gray-100 bg-[#FAF9F6] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
       {step === 1 ? (
         <button
           type="button"
@@ -44,7 +44,7 @@ function SalesImportFooter({
         >
           {loading && <Loader2 size={14} className="animate-spin" />}
           Lanjut ke Cek Hasil Baca
-          {!loading && <ArrowRight size={14} />}
+          {!loading && <ArrowRight size={15} className="rounded-full bg-[#C6F25E] p-0.5 text-black" />}
         </button>
       ) : (
         <button
@@ -53,8 +53,8 @@ function SalesImportFooter({
           disabled={loading || !preview || preview.newCount === 0}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 py-3 text-xs font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 sm:w-auto sm:py-2.5"
         >
-          {loading ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
           Simpan {preview?.newCount ?? 0} Baris Transaksi
+          {loading ? <Loader2 size={14} className="animate-spin" /> : <Check size={15} className="rounded-full bg-[#C6F25E] p-0.5 text-black" />}
         </button>
       )}
     </div>

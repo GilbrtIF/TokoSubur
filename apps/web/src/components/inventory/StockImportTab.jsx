@@ -4,7 +4,6 @@ import PropTypes from 'prop-types';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Check,
   CheckCircle2,
   FileSpreadsheet,
@@ -18,6 +17,7 @@ import {
   saveStockImport,
   getErrorMessage,
 } from '../../services/stockImportService';
+import StockImportTransferPreview from './StockImportTransferPreview';
 
 const MAX_MB = 10;
 const ALLOWED = ['.csv', '.xlsx', '.xls'];
@@ -39,8 +39,13 @@ const COLUMN_GUIDE = [
     required: true,
   },
   {
-    col: 'Pemecahan / Rakit Paket',
-    desc: 'Biarkan kosong pada impor ini; gunakan fitur mutasi stok untuk operasi tersebut.',
+    col: 'Pemecahan',
+    desc: 'Tanggal, Barang Induk, Bahan Dipakai (kg), SKU Hasil, Jumlah Kemasan, Catatan.',
+    required: false,
+  },
+  {
+    col: 'Rakit Paket',
+    desc: 'Tanggal, SKU Paket, Jumlah Paket Jadi, Catatan. Komponen diambil dari katalog.',
     required: false,
   },
 ];
@@ -82,8 +87,10 @@ const formatExpiryDate = (value) => {
   }).format(date);
 };
 
-function StockImportTab({ onClose, onSuccess }) {
+function StockImportTab({ onClose, onSuccess, onBusyChange }) {
   const inputRef = useRef(null);
+  const commitInFlightRef = useRef(false);
+  const previewRequestRef = useRef(0);
 
   // ============================================================
   // 1. COMPONENT STATE
@@ -92,7 +99,7 @@ function StockImportTab({ onClose, onSuccess }) {
   const [step, setStep] = useState(1);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [typeFilter, setTypeFilter] = useState('all');
+  const [commitResult, setCommitResult] = useState(null);
 
   const [error, setError] = useState('');
 
@@ -108,11 +115,15 @@ function StockImportTab({ onClose, onSuccess }) {
   const [previewUnavailableReason, setPreviewUnavailableReason] =
     useState(null);
 
+  useEffect(() => {
+    onBusyChange?.(parsing || saving);
+  }, [onBusyChange, parsing, saving]);
+
   // ============================================================
   // 2. PREVIEW EXPIRY CALCULATION
   // ============================================================
 
-  const previewExpiresAt = preview?.raw?.expiresAt;
+  const previewExpiresAt = preview?.expiresAt;
 
   const expiresAtTimestamp = previewExpiresAt
     ? Date.parse(previewExpiresAt)
@@ -167,9 +178,10 @@ function StockImportTab({ onClose, onSuccess }) {
   // ============================================================
 
   const reset = () => {
+    previewRequestRef.current += 1;
     setFile(null);
     setPreview(null);
-    setTypeFilter('all');
+    setCommitResult(null);
     setError('');
 
     setPreviewUnavailableReason(null);
@@ -191,6 +203,7 @@ function StockImportTab({ onClose, onSuccess }) {
 
   const chooseFile = async (selected) => {
     if (!selected) return;
+    const requestId = ++previewRequestRef.current;
 
     const ext = selected.name
       .slice(selected.name.lastIndexOf('.'))
@@ -203,6 +216,7 @@ function StockImportTab({ onClose, onSuccess }) {
 
       setFile(null);
       setPreview(null);
+      setParsing(false);
 
       if (inputRef.current) {
         inputRef.current.value = '';
@@ -216,6 +230,7 @@ function StockImportTab({ onClose, onSuccess }) {
 
       setFile(null);
       setPreview(null);
+      setParsing(false);
 
       if (inputRef.current) {
         inputRef.current.value = '';
@@ -227,7 +242,7 @@ function StockImportTab({ onClose, onSuccess }) {
     setError('');
     setFile(selected);
     setPreview(null);
-    setTypeFilter('all');
+    setCommitResult(null);
 
     setPreviewUnavailableReason(null);
 
@@ -235,10 +250,12 @@ function StockImportTab({ onClose, onSuccess }) {
 
     try {
       const result = await previewStockFile(selected);
-
-      setPreview(result);
-      setNow(Date.now());
+      if (requestId === previewRequestRef.current) {
+        setPreview(result);
+        setNow(Date.now());
+      }
     } catch (err) {
+      if (requestId !== previewRequestRef.current) return;
       setError(getErrorMessage(err));
 
       setFile(null);
@@ -248,7 +265,7 @@ function StockImportTab({ onClose, onSuccess }) {
         inputRef.current.value = '';
       }
     } finally {
-      setParsing(false);
+      if (requestId === previewRequestRef.current) setParsing(false);
     }
   };
 
@@ -257,6 +274,7 @@ function StockImportTab({ onClose, onSuccess }) {
   // ============================================================
 
   const handleSave = async () => {
+    if (commitInFlightRef.current) return;
     if (!preview) {
       setError('Preview tidak tersedia. Silakan unggah ulang berkas.');
       return;
@@ -283,6 +301,17 @@ function StockImportTab({ onClose, onSuccess }) {
       return;
     }
 
+    if (!preview.previewId) {
+      setError('ID preview tidak tersedia. Silakan unggah ulang berkas.');
+      return;
+    }
+
+    if (!window.confirm(
+      `Simpan ${preview.validCount} baris sumber menjadi ${preview.movementCount} mutasi? ` +
+      `${preview.duplicateCount} duplikat dan ${preview.errorCount} baris ditolak akan dicatat sesuai hasil server.`,
+    )) return;
+
+    commitInFlightRef.current = true;
     setSaving(true);
     setError('');
 
@@ -293,8 +322,9 @@ function StockImportTab({ onClose, onSuccess }) {
 
       // Refresh data Inventory melalui parent component.
       onSuccess?.(result);
-
-      onClose();
+      setCommitResult(result.data);
+      setPreview(null);
+      setStep(3);
     } catch (err) {
       const statusCode = err?.response?.status;
 
@@ -314,6 +344,7 @@ function StockImportTab({ onClose, onSuccess }) {
         setError(getErrorMessage(err));
       }
     } finally {
+      commitInFlightRef.current = false;
       setSaving(false);
     }
   };
@@ -326,9 +357,6 @@ function StockImportTab({ onClose, onSuccess }) {
     preview?.validCount === 0 &&
     preview?.errorCount === 0 &&
     preview?.duplicateCount > 0;
-
-  const previewTypes = [...new Set((preview?.rows || []).map((row) => row.type).filter((type) => type && type !== '-'))];
-  const visibleRows = preview?.rows.filter((row) => typeFilter === 'all' || row.type === typeFilter) || [];
 
   const canSave =
     Boolean(preview) &&
@@ -362,21 +390,22 @@ function StockImportTab({ onClose, onSuccess }) {
           CONTENT AREA
       ====================================================== */}
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:space-y-5 sm:p-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:space-y-5 sm:p-6">
 
         {/* STEP INDICATOR */}
 
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-gray-100 bg-[#FAF9F6] p-2">
+        <div className="grid gap-2 sm:grid-cols-3">
           {[
             { n: 1, label: 'Unggah berkas' },
             { n: 2, label: 'Cek hasil baca dan simpan' },
+            { n: 3, label: 'Hasil import' },
           ].map(({ n, label }) => (
             <div
               key={n}
-              className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-2.5 sm:gap-3 sm:px-3 ${
+              className={`flex items-center gap-3 rounded-xl border p-3 ${
                 step === n
-                  ? 'border-gray-200 bg-white'
-                  : 'border-transparent bg-transparent'
+                  ? 'border-gray-300 bg-white'
+                  : 'border-transparent bg-[#FAF9F6]'
               }`}
             >
               <span
@@ -391,8 +420,8 @@ function StockImportTab({ onClose, onSuccess }) {
                 {step > n ? <Check size={13} /> : n}
               </span>
 
-              <div className="min-w-0">
-                <p className={`text-[10px] font-semibold uppercase tracking-wider ${step === n ? 'text-[#6B8E23]' : 'text-gray-400'}`}>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
                   {step === n
                     ? `Langkah ${n} aktif`
                     : step > n
@@ -400,7 +429,7 @@ function StockImportTab({ onClose, onSuccess }) {
                       : `Langkah ${n}`}
                 </p>
 
-                <p className="text-[11px] leading-tight text-gray-800 sm:text-xs">
+                <p className="text-xs text-gray-800 sm:text-sm">
                   {label}
                 </p>
               </div>
@@ -430,13 +459,13 @@ function StockImportTab({ onClose, onSuccess }) {
                     setDragging(false);
                     chooseFile(event.dataTransfer.files?.[0]);
                   }}
-                  className={`flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-[#FAF9F6] p-5 text-center transition-colors ${
+                  className={`flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
                     dragging
                       ? 'border-black bg-gray-50'
-                      : 'border-gray-300'
+                      : 'border-gray-200'
                   }`}
                 >
-                  <span className="mb-1 grid h-10 w-10 place-items-center rounded-xl bg-white text-black shadow-sm"><UploadCloud size={20} /></span>
+                  <UploadCloud className="text-gray-500" size={28} />
 
                   <p className="text-sm font-medium text-gray-800">
                     Tarik & lepas file di sini, atau klik untuk memilih file
@@ -449,13 +478,13 @@ function StockImportTab({ onClose, onSuccess }) {
                   <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-full bg-black px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-800"
+                    className="mt-3 rounded-full bg-black px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-gray-800"
                   >
-                    <UploadCloud size={14} className="text-[#C6F25E]" /> Pilih File dari Komputer
+                    Pilih File dari Komputer
                   </button>
                 </div>
               ) : (
-                <div className="rounded-xl border border-gray-200 bg-[#FAF9F6] p-4">
+                <div className="rounded-2xl border border-gray-200 p-4">
                   <div className="flex items-center gap-3">
 
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-50">
@@ -591,8 +620,8 @@ function StockImportTab({ onClose, onSuccess }) {
             {/* FILE INFORMATION */}
 
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-              <span className="font-mono text-sm font-bold text-gray-900">
-                {file?.name}
+              <span className="break-all font-mono text-sm font-bold text-gray-900">
+                {preview.fileName || file?.name}
               </span>
 
               <span>
@@ -608,23 +637,6 @@ function StockImportTab({ onClose, onSuccess }) {
                 </code>
               ))}
             </p>
-
-            {previewTypes.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="mr-1 font-medium text-gray-500">Jenis</span>
-                {['all', ...previewTypes].map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setTypeFilter(type)}
-                    aria-pressed={typeFilter === type}
-                    className={`min-h-8 rounded-full border px-3 font-medium transition-colors ${typeFilter === type ? 'border-black bg-black text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
-                  >
-                    {type === 'all' ? 'Semua' : type}
-                  </button>
-                ))}
-              </div>
-            )}
 
             {/* PREVIEW SUMMARY */}
 
@@ -643,6 +655,14 @@ function StockImportTab({ onClose, onSuccess }) {
                 {preview.errorCount} baris error
               </span>
             </div>
+
+            <div className="rounded-xl border border-gray-100 bg-[#FAF9F6] p-3 text-xs text-gray-700">
+              <p><strong>{preview.totalRead}</strong> baris sumber dari seluruh sheet.</p>
+              <p><strong>{preview.validCount}</strong> baris/operasi siap disimpan menjadi sekitar <strong>{preview.movementCount}</strong> record mutasi.</p>
+              <p>Jumlah akhir dapat berubah saat server memvalidasi ulang stok dan duplikat.</p>
+            </div>
+
+            {preview.hasTransfer && <StockImportTransferPreview preview={preview} />}
 
             {/* EXPIRED / UNAVAILABLE PREVIEW INFORMATION */}
 
@@ -786,8 +806,12 @@ function StockImportTab({ onClose, onSuccess }) {
 
             {/* PREVIEW TABLE */}
 
-            <div className="max-h-72 space-y-2 overflow-y-auto sm:hidden">
-              {visibleRows.map((row, index) => {
+            <h3 className="text-sm font-bold text-gray-900">Detail Masuk Keluar</h3>
+            {preview.rows.length === 0 && (
+              <p className="rounded-xl border border-gray-100 p-3 text-xs text-gray-500">Tidak ada baris pada sheet ini.</p>
+            )}
+            <div className="space-y-2 sm:hidden">
+              {preview.rows.map((row, index) => {
                 const { cls, Icon } = RESULT_STYLE[row.status];
                 return <article key={`${row.sku}-${index}`} className={`min-w-0 rounded-xl border border-gray-100 p-3 text-xs ${row.status === 'duplicate' ? 'bg-gray-50 opacity-60' : 'bg-white'}`}>
                   <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-gray-900">{row.name}</p><p className="mt-0.5 break-all font-mono text-[10px] text-gray-500">{row.sku}</p></div><span className="shrink-0 text-gray-500">{row.date}</span></div>
@@ -795,7 +819,7 @@ function StockImportTab({ onClose, onSuccess }) {
                 </article>;
               })}
             </div>
-            <div className="hidden max-h-72 overflow-auto rounded-xl border border-gray-100 sm:block">
+            {preview.rows.length > 0 && <div className="hidden overflow-x-auto rounded-xl border border-gray-100 sm:block">
               <table className="w-full min-w-[600px] text-left text-xs">
                 <thead>
                   <tr className="bg-[#FAF9F6] text-[11px] uppercase tracking-wider text-gray-400">
@@ -808,7 +832,7 @@ function StockImportTab({ onClose, onSuccess }) {
                 </thead>
 
                 <tbody className="divide-y divide-gray-100">
-                  {visibleRows.map((row, index) => {
+                  {preview.rows.map((row, index) => {
                     const { cls, Icon } = RESULT_STYLE[row.status];
 
                     return (
@@ -855,7 +879,28 @@ function StockImportTab({ onClose, onSuccess }) {
                   })}
                 </tbody>
               </table>
+            </div>}
+          </div>
+        )}
+
+        {step === 3 && commitResult && (
+          <div role="status" aria-live="polite" className="space-y-4 rounded-2xl border border-gray-200 bg-[#FAF9F6] p-4 text-sm text-gray-800">
+            <h3 className="flex items-center gap-2 font-bold text-gray-900"><CheckCircle2 size={18} /> Hasil import stok</h3>
+            <p className="break-all font-mono text-xs">{commitResult.batch?.berkas || file?.name}</p>
+            <div className="grid gap-2 text-xs sm:grid-cols-2">
+              <p>Batch ID: <strong>{commitResult.batch?.batchId}</strong></p>
+              <p>Status: <strong>{commitResult.batch?.status}</strong></p>
+              <p>Baris sumber: <strong>{commitResult.batch?.barisTotal}</strong></p>
+              <p>Baris/operasi baru: <strong>{commitResult.batch?.barisBaru}</strong></p>
+              <p>Duplikat: <strong>{commitResult.batch?.barisDuplikat}</strong></p>
+              <p>Ditolak: <strong>{commitResult.batch?.barisDitolak}</strong></p>
+              <p>Record mutasi tersimpan: <strong>{commitResult.insertedCount}</strong></p>
+              {commitResult.insertedTransferOperations !== undefined && (
+                <p>Operasi transfer tersimpan: <strong>{commitResult.insertedTransferOperations}</strong></p>
+              )}
             </div>
+            {commitResult.batch?.diimporPada && <p className="text-xs text-gray-600">Disimpan: {formatExpiryDate(commitResult.batch.diimporPada)} WIB</p>}
+            <p className="text-xs text-gray-600">Satu operasi transfer dapat menghasilkan beberapa record mutasi. Data inventori telah diperbarui.</p>
           </div>
         )}
 
@@ -876,7 +921,7 @@ function StockImportTab({ onClose, onSuccess }) {
           FOOTER ACTIONS
       ====================================================== */}
 
-      <div className="flex shrink-0 flex-col-reverse items-center justify-between gap-3 border-t border-gray-100 bg-[#FAF9F6] p-4 sm:flex-row sm:px-5">
+      <div className="flex shrink-0 flex-col-reverse items-center justify-between gap-3 border-t border-gray-100 bg-white p-4 sm:flex-row">
 
         {/* BACK BUTTON */}
 
@@ -892,7 +937,9 @@ function StockImportTab({ onClose, onSuccess }) {
         >
           <ArrowLeft size={14} />
 
-          {step === 2
+          {step === 3
+            ? 'Tutup'
+            : step === 2
             ? 'Kembali ke Unggah Berkas'
             : 'Kembali ke Manajemen Stok'}
         </button>
@@ -904,12 +951,11 @@ function StockImportTab({ onClose, onSuccess }) {
             type="button"
             disabled={!preview || parsing || saving}
             onClick={() => setStep(2)}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 sm:w-auto"
+            className="w-full rounded-full bg-black px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 sm:w-auto"
           >
             Lanjut ke Cek Hasil Baca
-            <ArrowRight size={15} className="rounded-full bg-[#C6F25E] p-0.5 text-black" />
           </button>
-        ) : (
+        ) : step === 2 ? (
 
           /* STEP 2 ACTION */
 
@@ -926,6 +972,10 @@ function StockImportTab({ onClose, onSuccess }) {
               className="rounded-full bg-[#C6F25E] p-0.5 text-black"
             />
           </button>
+        ) : (
+          <button type="button" onClick={reset} className="w-full rounded-full bg-black px-6 py-2.5 text-xs font-semibold text-white sm:w-auto">
+            Import Berkas Lain
+          </button>
         )}
       </div>
     </div>
@@ -935,6 +985,7 @@ function StockImportTab({ onClose, onSuccess }) {
 StockImportTab.propTypes = {
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func,
+  onBusyChange: PropTypes.func,
 };
 
 export default StockImportTab;

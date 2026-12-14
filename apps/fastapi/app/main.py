@@ -3,7 +3,7 @@ Unified FastAPI Service — Toko Subur (SuburOnline)
 Menggabungkan seluruh layanan Python / AI / Data Science dalam 1 aplikasi & 1 port (8000):
 1. Forecasting Stok (N-HiTS ONNX Runtime)  -> /api/forecasts/*
 2. AI Business Assistant & RAG Restok      -> /api/ai/*
-3. Data Processing & Stock Import Wrangling -> /api/v1/processing/* & /api/v1/stock-imports/*
+3. Data Processing, Import Stok & Import Metrik Marketplace -> /api/v1/processing/*, /api/v1/stock-imports/*, /api/v1/marketplace-metrics/*
 4. Sales Analytics Engine                  -> /sales/*
 """
 
@@ -28,6 +28,7 @@ from app.data_processing.core.logging import configure_logging
 from app.data_processing.core.settings import Settings as DataProcessingSettings
 from app.data_processing.core.settings import settings as default_dp_settings
 from app.data_processing.services.archive_processing import ArchiveProcessingService
+from app.data_processing.services.marketplace_metrics import MarketplaceMetricsImportService
 from app.data_processing.services.stock_import import StockImportService
 from app.services.forecast_service import ModelNotReadyError, forecast_service
 from app.services.llm_service import llm_service
@@ -76,6 +77,7 @@ def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
     application.state.settings = dp_config
     application.state.processing_service = ArchiveProcessingService(dp_config)
     application.state.stock_import_service = StockImportService(dp_config)
+    application.state.marketplace_metrics_service = MarketplaceMetricsImportService(dp_config)
 
     application.add_middleware(
         CORSMiddleware,

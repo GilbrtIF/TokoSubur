@@ -367,10 +367,27 @@ const findCurrentStocksBySkus = async (skus, executor = db) => {
   return rows;
 };
 
-const insertStockMovementsBatch = async (movements) => {
+const withStockMutationTransaction = async (callback) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      error.rollbackError = rollbackError;
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+const insertStockMovementsBatch = async (movements, executor) => {
+  const write = async (client) => {
 
     const values = [];
     const placeholders = movements.map((move, index) => {
@@ -397,17 +414,12 @@ const insertStockMovementsBatch = async (movements) => {
     const uniqueSkus = [...new Set(movements.map((m) => m.sku))];
     const updatedStocks = await findCurrentStocksBySkus(uniqueSkus, client);
 
-    await client.query('COMMIT');
     return {
       insertedRows,
       updatedStocks,
     };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  };
+  return executor ? write(executor) : withStockMutationTransaction(write);
 };
 
 const findOpnameSheet = async ({ level, search }) => {
@@ -556,10 +568,8 @@ const findExistingOpnameOnDate = async (tanggal, skus, executor = db) => {
   return rows.map((r) => r.sku);
 };
 
-const saveOpnameSession = async ({ tanggal, entries }) => {
-  const client = await getClient();
-  try {
-    await client.query('BEGIN');
+const saveOpnameSession = async ({ tanggal, entries }, executor) => {
+  const write = async (client) => {
 
     const opnameValues = [];
     const opnamePlaceholders = entries.map((entry, index) => {
@@ -624,17 +634,12 @@ const saveOpnameSession = async ({ tanggal, entries }) => {
       insertedAdjustments = adjRows;
     }
 
-    await client.query('COMMIT');
     return {
       insertedOpnames,
       insertedAdjustments,
     };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  };
+  return executor ? write(executor) : withStockMutationTransaction(write);
 };
 
 const findProductAliasesByTexts = async (texts, executor = db) => {
@@ -687,6 +692,20 @@ const findExistingStockMovementsForDedup = async (
   return rows;
 };
 
+// Ambil seluruh kaki mutasi dari ref yang ditemukan oleh pencarian SKU.
+// Filter SKU pada pencarian pertama saja tidak cukup untuk membuktikan
+// bahwa satu operasi pemecahan/perakitan identik secara utuh.
+const findStockMovementsByRefs = async (refs, executor = db) => {
+  if (!Array.isArray(refs) || refs.length === 0) return [];
+  const { rows } = await executor.query(`
+    SELECT tanggal::text AS tanggal, sku, jenis, qty,
+      COALESCE(ref, '') AS ref, COALESCE(sumber, '') AS sumber
+    FROM stock_movements
+    WHERE ref = ANY($1::varchar[])
+  `, [refs]);
+  return rows;
+};
+
 
 
 const lockStockImportMovements = async (rows, executor = db) => {
@@ -696,9 +715,10 @@ const lockStockImportMovements = async (rows, executor = db) => {
 
   const lockKeys = [
     ...new Set(
-      rows.map((row) =>
-        JSON.stringify([row.tanggal, row.sku])
-      )
+      rows.flatMap((row) => [
+        JSON.stringify(['date', row.tanggal, row.sku]),
+        JSON.stringify(['sku', row.sku]),
+      ])
     ),
   ].sort();
 
@@ -752,6 +772,7 @@ const insertStockImportBatch = async (
     fileName,
     totalRows,
     validRows,
+    newRowCount = validRows.length,
     duplicateCount,
     rejectedRows,
     importedBy,
@@ -761,11 +782,14 @@ const insertStockImportBatch = async (
   if (!executor || typeof executor.query !== 'function') {
     throw new TypeError('Executor database wajib menyediakan query()');
   }
+  if (!Number.isSafeInteger(newRowCount) || newRowCount < 0) {
+    throw new TypeError('newRowCount harus bilangan bulat nonnegatif');
+  }
 
   const berkas = clip(fileName, MAX_BERKAS_LENGTH);
 
   const status = resolveBatchStatus({
-    insertedCount: validRows.length,
+    insertedCount: newRowCount,
     duplicateCount,
     rejectedCount: rejectedRows.length,
   });
@@ -783,7 +807,7 @@ const insertStockImportBatch = async (
       IMPORT_JENIS_STOK,
       berkas,
       totalRows,
-      validRows.length,
+      newRowCount,
       duplicateCount,
       rejectedRows.length,
       status,
@@ -801,13 +825,15 @@ const insertStockImportBatch = async (
 
     const movePlaceholders = validRows.map((row, index) => {
       const base = index * 7;
+      const ref = `IMPORT-${batchId}-${row.refSuffix || row.rowNumber}`;
+      if (ref.length > 80) throw new TypeError('Referensi mutasi import melebihi 80 karakter');
 
       moveValues.push(
         row.tanggal,
         row.sku,
         row.jenis,
         row.qty,
-        `IMPORT-${batchId}-${row.rowNumber}`,
+        ref,
         clip(row.catatan || `Import Berkas (${berkas})`, MAX_SUMBER_LENGTH),
         batchId
       );
@@ -1055,9 +1081,11 @@ module.exports = {
   saveOpnameSession,
   findProductAliasesByTexts,
   findExistingStockMovementsForDedup,
+  findStockMovementsByRefs,
   commitStockImportBatch,
   insertStockImportBatch,
   saveStockImportPreview,
   withStockImportPreviewTransaction,
   lockStockImportMovements,
+  withStockMutationTransaction,
 };

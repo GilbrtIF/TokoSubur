@@ -1,12 +1,5 @@
 import api from './api';
-
-const JENIS_LABEL = {
-  RESTOCK_IN: 'Restok',
-  RETURN_IN: 'Retur',
-  DAMAGED_OUT: 'Rusak',
-  ADJUSTMENT: 'Penyesuaian',
-  REPACK_OUT: 'Repack',
-};
+import { mapStockImportPreview } from '../utils/stockImportUtils';
 
 const MANUAL_JENIS = {
   Restok: 'restok',
@@ -16,47 +9,20 @@ const MANUAL_JENIS = {
 };
 
 export const getErrorMessage = (error) => {
-  if (error?.response?.data?.message) return error.response.data.message;
+  const status = error?.response?.status;
+  if (status === 401) return 'Sesi berakhir. Silakan masuk kembali.';
+  if (status === 403) return 'Anda tidak memiliki akses untuk mengimpor stok.';
+  if (status === 502) return 'Layanan pemrosesan berkas sedang terganggu. Coba lagi.';
+  if (status === 503) return 'Layanan sedang tidak tersedia. Coba lagi nanti.';
+  if (status >= 500) return 'Terjadi gangguan server. Coba lagi nanti.';
+  if (status === 410) return 'Preview sudah kedaluwarsa. Silakan unggah ulang berkas.';
+  if (status === 409) return 'Preview sudah digunakan atau terjadi konflik. Silakan unggah ulang berkas.';
+  if ([400, 422].includes(status) && typeof error?.response?.data?.message === 'string') {
+    return error.response.data.message;
+  }
   if (error?.code === 'ERR_NETWORK') return 'Tidak dapat terhubung ke server API.';
   return error?.message || 'Terjadi kesalahan.';
 };
-
-const mapPreview = (data) => ({
-  totalRead: data.summary.totalRows,
-  validCount: data.summary.readyCount,
-  duplicateCount: data.summary.duplicateCount,
-  errorCount: data.summary.errorCount,
-  rows: [
-    ...data.validRows.map((r) => ({
-      status: 'valid',
-      date: r.tanggal,
-      name: r.namaProduk,
-      sku: r.sku,
-      type: JENIS_LABEL[r.jenis] || r.jenis,
-      qty: r.qty,
-      message: 'Siap disimpan',
-    })),
-    ...data.duplicateRows.map((r) => ({
-      status: 'duplicate',
-      date: '-',
-      name: r.rawText,
-      sku: `Baris ${r.rowNumber}`,
-      type: '-',
-      qty: '-',
-      message: r.reason,
-    })),
-    ...data.rejectedRows.map((r) => ({
-      status: 'error',
-      date: '-',
-      name: r.rawText,
-      sku: `Baris ${r.rowNumber}`,
-      type: '-',
-      qty: '-',
-      message: r.reason,
-    })),
-  ],
-  raw: data,
-});
 
 export async function previewStockFile(file) {
   const formData = new FormData();
@@ -72,7 +38,10 @@ export async function previewStockFile(file) {
     }
   );
 
-  return mapPreview(response.data.data);
+  if (response.data?.status !== 'success' || !response.data?.data?.previewId) {
+    throw new Error('Format preview import stok tidak sesuai. Silakan coba unggah ulang.');
+  }
+  return mapStockImportPreview(response.data.data);
 }
 
 
@@ -91,6 +60,9 @@ export async function saveStockImport({ preview }) {
     previewId: previewId.trim(),
   });
 
+  if (response.data?.status !== 'success' || !response.data?.data?.batch) {
+    throw new Error('Format hasil import stok tidak sesuai. Periksa riwayat import sebelum mencoba lagi.');
+  }
   return response.data;
 }
 

@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import io
 import os
 import secrets
 
 import pandas as pd
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import StreamingResponse
 
 from app.analytics import hitung, sumber_data
 from app.analytics.sumber_data import SalesDataUnavailableError
@@ -149,91 +147,15 @@ def klik_tinggi_konversi_rendah(
     return hitung.klik_tinggi_konversi_rendah(*baca_periode(mulai, akhir))
 
 
-@router.get("/peringkat-produk", summary="Peringkat produk terlaris & paling menguntungkan")
-def peringkat_produk(mulai: str | None = QUERY_MULAI, akhir: str | None = QUERY_AKHIR):
-    return hitung.peringkat_produk(*baca_periode(mulai, akhir))
-
-
-@router.get("/export", summary="Unduh laporan lengkap Sales Analytics (.xlsx)")
-def export(mulai: str | None = QUERY_MULAI, akhir: str | None = QUERY_AKHIR):
-    bulan_mulai, bulan_akhir = baca_periode(mulai, akhir)
-
-    r = hitung.ringkasan(bulan_mulai, bulan_akhir)
-    lembar_ringkasan = pd.DataFrame(
-        [
-            {
-                "indikator": "Margin bersih (%)",
-                "nilai": r["margin_bersih"]["nilai_persen"],
-                "periode sebelumnya": r["margin_bersih"]["sebelumnya_persen"],
-                "perubahan": r["margin_bersih"]["perubahan_poin"],
-            },
-            {
-                "indikator": "Rata-rata nilai per transaksi (Rp)",
-                "nilai": r["rata_nilai_transaksi"]["nilai_rp"],
-                "periode sebelumnya": r["rata_nilai_transaksi"]["sebelumnya_rp"],
-                "perubahan": r["rata_nilai_transaksi"]["perubahan_persen"],
-            },
-            {
-                "indikator": "SKU yang terjual",
-                "nilai": r["sku_terjual"]["jumlah"],
-                "periode sebelumnya": None,
-                "perubahan": None,
-            },
-            {
-                "indikator": "Porsi omzet online (%)",
-                "nilai": r["porsi_omzet_online"]["nilai_persen"],
-                "periode sebelumnya": r["porsi_omzet_online"]["sebelumnya_persen"],
-                "perubahan": r["porsi_omzet_online"]["perubahan_poin"],
-            },
-        ]
-    )
-
-    tren = hitung.tren_kanal(bulan_mulai, bulan_akhir)
-    lembar_tren = pd.DataFrame(
-        [
-            {
-                "bulan": b["bulan"],
-                **{f"omzet {k}": v["omzet"] for k, v in b["kanal"].items()},
-                **{f"unit {k}": v["unit"] for k, v in b["kanal"].items()},
-                "total omzet": b["total_omzet"],
-                "total unit": b["total_unit"],
-            }
-            for b in tren["bulanan"]
-        ]
-    )
-
-    m = hitung.marketplace(bulan_mulai, bulan_akhir)
-    lembar_marketplace = pd.DataFrame(m["kanal"] + [{"kanal": "Total", **m["total"]}])
-
-    lembar = {
-        "Ringkasan": lembar_ringkasan,
-        "Tren Kanal": lembar_tren,
-        "Kanal": pd.DataFrame(hitung.kanal(bulan_mulai, bulan_akhir)["kanal"]),
-        "Kategori": pd.DataFrame(hitung.kategori(bulan_mulai, bulan_akhir)["kategori"]),
-        "Marketplace": lembar_marketplace,
-        "Klik Tinggi Konversi Rendah": pd.DataFrame(
-            hitung.klik_tinggi_konversi_rendah(bulan_mulai, bulan_akhir)["produk"]
-        ),
-        "Peringkat Produk": pd.DataFrame(
-            hitung.peringkat_produk(bulan_mulai, bulan_akhir)["produk"]
-        ),
-    }
-
-    berkas = io.BytesIO()
-    with pd.ExcelWriter(berkas, engine="openpyxl") as writer:
-        for nama, tabel in lembar.items():
-            tabel.to_excel(writer, sheet_name=nama, index=False)
-            sheet = writer.sheets[nama]
-            for kolom in sheet.columns:
-                panjang = max(
-                    len(str(sel.value)) if sel.value is not None else 0 for sel in kolom
-                )
-                sheet.column_dimensions[kolom[0].column_letter].width = min(panjang + 2, 40)
-    berkas.seek(0)
-
-    nama_berkas = f"sales_analytics_{bulan_mulai}_{bulan_akhir}.xlsx"
-    return StreamingResponse(
-        berkas,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{nama_berkas}"'},
-    )
+@router.get("/peringkat-produk", summary="Peringkat produk menurut omzet, bisa dicari dengan nama atau SKU")
+def peringkat_produk(
+    mulai: str | None = QUERY_MULAI,
+    akhir: str | None = QUERY_AKHIR,
+    cari: str | None = Query(
+        None,
+        max_length=100,
+        description="Kata kunci nama produk atau SKU. Kosong = semua produk.",
+        examples=["gandasil"],
+    ),
+):
+    return hitung.peringkat_produk(*baca_periode(mulai, akhir), cari=cari)

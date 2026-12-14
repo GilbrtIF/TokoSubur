@@ -38,9 +38,8 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
-from pathlib import Path
-from typing import Any
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Any, Literal
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -167,7 +166,8 @@ def baca_sumber(raw: bytes, nama: str) -> dict[str, Any]:
             or not nama_produk
             or sku in katalog
             or r["month"] != periode
-            or r["days_in_target_month"] != calendar.monthrange(awal.year, awal.month)[1]
+            or r["days_in_target_month"]
+            != calendar.monthrange(awal.year, awal.month)[1]
         ):
             raise ValueError(f"Periksa identitas, duplikasi, atau periode baris {i}.")
         p = Decimal(str(r["predicted_units"]))
@@ -197,12 +197,14 @@ def baca_sumber(raw: bytes, nama: str) -> dict[str, Any]:
         "periode": periode,
         "lalu": cutoff.strftime("%Y-%m"),
         "sumber": nama,
-        "data_source": obj.get("data_source", ""),
+        "data_source": str(obj.get("data_source") or ""),
         "sha": hashlib.sha256(raw).hexdigest(),
     }
 
 
-def muat_inventori(raw: bytes, filename: str, s: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def muat_inventori(
+    raw: bytes, filename: str, s: dict[str, Any]
+) -> dict[str, dict[str, Any]]:
     awal = date.fromisoformat(s["periode"] + "-01")
     f = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), skipinitialspace=True)
     if not f.fieldnames or not set(KOLOM_STOK) <= set(f.fieldnames):
@@ -235,6 +237,7 @@ def muat_inventori(raw: bytes, filename: str, s: dict[str, Any]) -> dict[str, di
                 "jadwal": {} if qty is not None else None,
                 "jenis": jenis,
                 "sumber": filename,
+                "tanggal_stok": hari,
                 "baris": [],
             }
         item = hasil[sku]
@@ -278,43 +281,55 @@ def baca_alert(raw: bytes) -> dict[str, dict[str, Any]]:
     obj = json.loads(raw.decode("utf-8-sig"), parse_float=Decimal)
     daftar = obj["data"]["restock"]
     if obj.get("status") != "success" or not isinstance(daftar, list):
-        raise ValueError("Pilih respons sukses GET /api/stocks/alerts dengan data.restock.")
+        raise ValueError(
+            "Pilih respons sukses GET /api/stocks/alerts dengan data.restock."
+        )
     return _normalize_alert_list(daftar)
 
 
-def _normalize_alert_list(daftar: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    items: dict[str, dict[str, Any]] = {}
-    for i, r in enumerate(daftar):
-        k = str(r.get("sku", "")).strip().upper()
+def optional_number(value: Any, integer: bool = False) -> Decimal | int | None:
+    """Treat missing, malformed and negative inputs as unknown. Keep real zero."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        result = bilangan(value, "nilai dashboard")
+        if result > 10**15 or (integer and result != result.to_integral_value()):
+            return None
+        return int(result) if integer else result
+    except (ValueError, InvalidOperation, OverflowError, TypeError):
+        return None
+
+
+def _records(rows: Any):
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def _normalize_alert_list(daftar, source="$.data.restock"):
+    items = {}
+    for i, row in enumerate(_records(daftar)):
+        k = str(row.get("sku") or "").strip().upper()
         if not k or k in items:
             continue
-        try:
-            nilai = {
-                col: bilangan(r.get(col, 0), col)
-                for col in (
-                    "stokPengaman",
-                    "titikPesanUlang",
-                    "prediksiKebutuhan30Hari",
-                    "selisihKebutuhanStok",
-                    "saranJumlahBeli",
-                    "leadTimeHari",
-                    "isiPerPembelian",
-                )
-            }
-            st = Decimal(str(r.get("stokSaatIni", 0)))
-            if not st.is_finite():
-                continue
-        except (ValueError, InvalidOperation):
-            continue
+        values = {
+            key: optional_number(row.get(key), key == "leadTimeHari")
+            for key in (
+                "stokSaatIni",
+                "stokPengaman",
+                "titikPesanUlang",
+                "prediksiKebutuhan30Hari",
+                "selisihKebutuhanStok",
+                "saranJumlahBeli",
+                "leadTimeHari",
+                "isiPerPembelian",
+            )
+        }
         items[k] = dict(
-            nilai,
+            values,
             sku=k,
-            nama=str(r.get("nama") or k),
-            stokSaatIni=st,
-            satuanStok=str(r.get("satuanStok") or "unit"),
-            satuanBeli=str(r.get("satuanBeli") or "unit"),
-            namaSupplier=str(r.get("namaSupplier") or ""),
-            lokasi=f"$.data.restock[{i}]",
+            nama=str(row.get("nama") or k),
+            satuanStok=str(row.get("satuanStok") or "").strip(),
+            satuanBeli=str(row.get("satuanBeli") or "").strip(),
+            lokasi=f"{source}[{i}]",
         )
     return items
 
@@ -335,12 +350,12 @@ def dokumen(s: dict[str, Any]) -> dict[str, tuple[str, str, str]]:
         ),
         "D2": (
             "Arti prediksi dibanding aktual, apa itu forecast, estimasi permintaan, unit penjualan tercatat",
-            "Prediksi adalah estimasi unit yang akan terjual selama bulan target. Aktual adalah unit penjualan tercatat pada bulan sebelumnya. Perbandingan ini mengukur perubahan yang diperkirakan, bukan akurasi prediksi.",
+            "Prediksi adalah perkiraan jumlah unit yang akan terjual selama bulan target. Aktual adalah jumlah yang tercatat pada bulan sebelumnya. Selisih keduanya menunjukkan perubahan yang diperkirakan. Cek stok awal dan kiriman sebelum menentukan jumlah pembelian.",
             "metadata target dan skema forecasts",
         ),
         "D3": (
             "Cara hitung selisih, persentase kenaikan, nol, pertumbuhan relatif, rumus persen",
-            f"Selisih unit = prediksi dikurangi aktual sebelumnya. Perubahan persen = 100 × selisih / aktual. {nol} SKU memiliki aktual nol dan dikeluarkan dari peringkat persen. SKU itu tetap dapat dibandingkan dalam unit.",
+            f"Selisih unit = prediksi dikurangi aktual sebelumnya. Perubahan persen = 100 × selisih / aktual. {nol} SKU memiliki aktual nol dan dikeluarkan dari peringkat persen. Tanda strip (—) di kolom perubahan berarti persentase tidak bisa dihitung karena pembaginya nol. Selisih unit tetap bisa dibandingkan.",
             "rumus analisis dan forecasts[*].previous_month_units",
         ),
         "D4": (
@@ -350,7 +365,7 @@ def dokumen(s: dict[str, Any]) -> dict[str, tuple[str, str, str]]:
         ),
         "D5": (
             "Cakupan forecast dan inventori, data terpisah untuk rekomendasi persediaan, harga, omzet, margin, laba",
-            "Sumber ini memuat unit penjualan dan prediksi. Untuk menilai restok, hubungkan stok terkini dan aturan persediaan. Perhitungan nilai rupiah memerlukan data harga yang sesuai.",
+            "Prediksi memperkirakan jumlah yang akan terjual. Stok menunjukkan jumlah yang tersedia di gudang. Untuk menentukan pembelian, periksa stok awal, cadangan dan kiriman yang sudah pasti. Nilai omzet memerlukan data harga atau transaksi. Prediksi unit saja belum cukup untuk menghitungnya.",
             "metadata target dan kolom forecasts",
         ),
     }
@@ -363,6 +378,13 @@ class Pencarian:
         self.nama: dict[str, list[str]] = defaultdict(list)
         for r in self.rows:
             self.nama[normal(r["nama"])].append(r["sku"])
+        self.codes = {normal(r["sku"]): r["sku"] for r in self.rows}
+        # One compiled pattern per catalog, preserving compound names and SKU spaces.
+        aliases = sorted(set(self.codes) | self.nama.keys(), key=lambda a: (-len(a), a))
+        pattern = "|".join(
+            r"[\W_]+".join(map(re.escape, a.split())) for a in aliases if a
+        )
+        self.alias = re.compile(r"(?<![^\W_])(?:" + pattern + r")(?![^\W_])", re.I)
         katalog_teks = [normal(r["sku"] + " " + r["nama"]) for r in self.rows]
         self.char = TfidfVectorizer(
             analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True
@@ -378,6 +400,17 @@ class Pencarian:
             self.emb = encoder.encode(isi, normalize_embeddings=True)
 
     def panduan(self, q: str) -> str | None:
+        # Specific concepts take priority over frequent terms such as "prediksi".
+        if cocok(_CHANGE, q):
+            return "D3"
+        if cocok(_HISTORY, q):
+            return "D4"
+        if cocok(_LIMITS, q):
+            return "D5"
+        if cocok(_PERIOD, q):
+            return "D1"
+        if cocok(_FORECAST + "|aktual|realisasi", q):
+            return "D2"
         skor = (self.matriks @ self.word.transform([q]).T).toarray().ravel()
         if self.encoder is not None:
             dense = self.emb @ self.encoder.encode([q], normalize_embeddings=True)[0]
@@ -390,30 +423,23 @@ class Pencarian:
         )
 
     def nama_produk(self, q: str) -> tuple[list[str], list[str]]:
-        kode_map = {normal(r["sku"]): r["sku"] for r in self.rows}
-        kecocokan: list[tuple[int, int, str]] = []
-        for alias in set(kode_map) | self.nama.keys():
-            if not alias:
-                continue
-            for m in re.finditer(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", q):
-                kecocokan.append((m.start(), m.end(), alias))
-        terpilih: list[tuple[int, int, str]] = []
-        for a, b, alias in sorted(kecocokan, key=lambda t: (t[0] - t[1], t[0])):
-            if all(b <= awal or a >= akhir for awal, akhir, _ in terpilih):
-                terpilih.append((a, b, alias))
-        codes = {kode_map[x] for _, _, x in terpilih if x in kode_map}
-        ditemukan: list[str] = []
-        ambigu: list[str] = []
-        for _, _, x in sorted(terpilih):
-            opts = [kode_map[x]] if x in kode_map else self.nama[x]
-            if len(opts) > 1:
-                spesifik = [k for k in opts if k in codes]
-                if not spesifik:
-                    ambigu.extend(opts)
+        aliases = [normal(m[0]) for m in self.alias.finditer(q)]
+        codes = {self.codes[a] for a in aliases if a in self.codes}
+        found, ambiguous = [], []
+        for a in aliases:
+            options = [self.codes[a]] if a in self.codes else self.nama.get(a, [])
+            if len(options) > 1:
+                specific = [k for k in options if k in codes]
+                if not specific:
+                    ambiguous.extend(options)
                     continue
-                opts = spesifik
-            ditemukan.extend(opts)
-        return list(dict.fromkeys(ditemukan)), list(dict.fromkeys(ambigu))
+                options = specific
+            found.extend(options)
+        return list(dict.fromkeys(found)), list(dict.fromkeys(ambiguous))
+
+    def intent_text(self, text: str) -> str:
+        """Keep dates and punctuation, but mask whole product names before parsing operators."""
+        return self.alias.sub(" produkterpilih ", text.casefold())
 
     def sarankan(self, q: str) -> list[str]:
         skor = (self.katalog @ self.char.transform([q]).T).toarray().ravel()
@@ -431,7 +457,112 @@ class Pencarian:
 # ---------------------------------------------------------------------------
 
 
+# Istilah dipakai bersama oleh pemilih dokumen dan penentu jenis pertanyaan.
+_FORECAST = r"prediksi(?:nya)?|forecast(?:ing)?|proyeksi|perkiraan(?: penjualan)?|estimasi(?: permintaan)?"
+_PERIOD = r"cakupan|dicakup|mencakup|periode|berapa bulan|bulan (?:apa|mana|berapa)|sampai bulan|berapa sku|kapan|rentang (?:waktu|data)"
+_CHANGE = r"persen(?:tase)?|prosentase|selisih|perubahan relatif|pembagi|kolom perubahan|tanda (?:strip|minus|garis)|persentasenya|tren penjualan"
+_HISTORY = r"riwayat(?:nya)?|histori(?:nya)?|hari aktif|penjualan jarang|tanpa penjualan tercatat"
+_LIMITS = r"omzet|omset|harga|rupiah|margin|laba|inventori|persediaan|stok(?:nya)?|saldo gudang"
+_GUIDE_WORDS = (
+    r"apa (?:itu|arti|artinya|maksud|makna|beda|bedanya|fungsi)|pengertian|"
+    r"arti(?:nya)?|maksud(?:nya)?|makna(?:nya)?|bedanya|perbedaan|beda apa|"
+    r"(?:cara|bagaimana|gimana) (?:cara )?(?:meng)?hitung|"
+    r"(?:cara|bagaimana|gimana) (?:cara )?(?:baca|membaca|mengartikan|pahami|memahami|menafsirkan|tafsirkan)|"
+    r"jelaskan (?:istilah|arti|maksud|perbedaan)|rumus|definisi|maksud dari|itu apa"
+)
+
+
+def minta_panduan(q: str) -> bool:
+    """Kenali pertanyaan konsep sebelum mengambil ringkasan toko atau data produk."""
+    if cocok(
+        r"rumus restok|stok pengaman|safety stock|titik pesan ulang|cara (?:meng)?hitung (?:target )?stok|cadangan stok",
+        q,
+    ):
+        return False
+    if cocok(_PERIOD, q) and (
+        cocok(
+            r"cakupan|dicakup|mencakup|berapa bulan|bulan (?:apa|mana)|periode (?:apa|mana)|rentang (?:waktu|data)",
+            q,
+        )
+        or (cocok("tersedia|laporan|sampai bulan", q) and cocok("bulan|periode", q))
+    ):
+        return True
+    if cocok(_CHANGE, q) and cocok(
+        r"kenapa|mengapa|kok|strip|tanda|tidak muncul|tidak ada|kosong|tidak terdefinisi",
+        q,
+    ):
+        return True
+    if (
+        cocok(_FORECAST, q)
+        and cocok(_LIMITS, q)
+        and cocok(
+            r"dari|berdasarkan|bisa|boleh|sama|berarti|setara|bedanya|menghitung|dipakai|dijadikan|menunjukkan",
+            q,
+        )
+    ):
+        return True
+    return cocok(_GUIDE_WORDS, q) and cocok(
+        "|".join(
+            (
+                _FORECAST,
+                _PERIOD,
+                _CHANGE,
+                _HISTORY,
+                _LIMITS,
+                r"data|model|penjualan|aktual(?:nya)?|realisasi|perubahan|sku|bulan",
+            )
+        ),
+        q,
+    )
+
+
+def _jawab_panduan(q: str, indeks: Pencarian) -> dict[str, Any]:
+    kode = indeks.panduan(q)
+    if not kode:
+        return info("Panduan yang cocok belum ditemukan.")
+    _, isi, sumber = indeks.docs[kode]
+    return dict(
+        jenis="panduan",
+        pesan="Panduan data",
+        fakta=[(isi, f"{kode} · {sumber}")],
+        baris=[],
+        skus=[],
+    )
+
+
+# Periksa durasi sesudah menutupi alias SKU, sehingga angka ukuran kemasan
+# tidak dibaca sebagai jumlah bulan. Satu snapshot hanya berisi satu bulan target.
+_PLURAL_MONTH = re.compile(
+    r"\b(?:0*(?:[2-9]|[1-9]\d+)|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|"
+    r"sepuluh|sebelas|belas|puluh|beberapa|banyak|sejumlah)"
+    r"\s*(?:bulan|bln)\b|\b(?:kuartal|triwulan|semester|setahun|satu tahun|seperempat tahun|setengah tahun)\b"
+)
+
+
+def lintas_bulan(teks: str) -> bool:
+    # Batasi pemeriksaan pada durasi, bukan jumlah SKU di dekat nama bulan.
+    q = normal(teks)
+    return bool(
+        _PLURAL_MONTH.search(q)
+        or cocok(
+            r"bulan (?:ke )?(?:1|satu) (?:sampai|hingga) (?:ke )?(?:[2-9]|dua|tiga|empat)",
+            q,
+        )
+    )
+
+
+def _batas_bulan(s: dict[str, Any]) -> dict[str, Any]:
+    return info(
+        f"Prediksi yang tersedia hanya mencakup satu bulan, yaitu {bulan(s['periode'])}. "
+        f"Angka {bulan(s['lalu'])} adalah penjualan yang tercatat. "
+        "Untuk menghitung beberapa bulan, diperlukan prediksi terpisah untuk setiap bulan.",
+        "periode",
+    )
+
+
 def periksa_waktu(teks: str, s: dict[str, Any]) -> bool:
+    if lintas_bulan(teks):
+        return False
     aktif = {s["periode"], s["lalu"]}
     for periode in re.findall(r"\b\d{4}-\d{2}\b", teks):
         if periode not in aktif:
@@ -475,7 +606,7 @@ def batas_peringkat(q: str, standar: int) -> int:
         + opsi
         + r")\b|\b("
         + opsi
-        + r")\s+(?:produk|sku|teratas|tertinggi|terendah)\b",
+        + r")\s+(?:produk|barang|sku|teratas|tertinggi|terendah)\b",
         q,
     )
     if not m:
@@ -502,10 +633,15 @@ def analisis_penjualan(
     pertanyaan: str, indeks: Pencarian, sebelumnya: list[str] | tuple[str, ...] = ()
 ) -> dict[str, Any]:
     s = indeks.s
-    raw = pertanyaan.strip().lower()
+    skus, ambigu = indeks.nama_produk(normal(pertanyaan))
+    raw = indeks.intent_text(pertanyaan.strip())
     q = normal(raw)
     if not q:
         return info("Tulis satu pertanyaan tentang data penjualan.")
+    if skus and not ambigu and produk_tidak_lengkap(q):
+        return info("Sebutkan kode SKU setiap produk agar perbandingan lengkap.")
+    if lintas_bulan(raw):
+        return _batas_bulan(s)
     if not periksa_waktu(raw, s) or cocok(
         "hari ini|bulan ini|minggu ini|tahun depan|bulan depan|kemarin", q
     ):
@@ -513,30 +649,14 @@ def analisis_penjualan(
             f"Sebutkan periode yang tersedia: aktual {bulan(s['lalu'])} atau prediksi {bulan(s['periode'])}.",
             "periode",
         )
-    definisi = cocok(
-        "apa itu|apa arti|apa maksud|apa beda|apa bedanya|maksudnya|artinya|rumus|"
-        "cara (?:meng)?hitung|jelaskan istilah|cakupan data|periode apa|bulan apa|berapa bulan",
-        q,
-    )
-    if definisi:
-        if not cocok(
-            "penjualan|prediksi|forecast|aktual|riwayat|stok|restok|harga|persen|"
-            "persentase|perubahan|selisih|periode|data|sku|model|bulan|estimasi|"
-            "realisasi|proyeksi|omzet",
-            q,
-        ):
-            return info("Pertanyaan ini di luar panduan data TokoSubur.", "di_luar_data")
-        d = indeks.panduan(q)
-        if not d:
-            return info("Panduan yang cocok belum ditemukan.")
-        _, isi, sumber = indeks.docs[d]
-        return {
-            "jenis": "panduan",
-            "pesan": "Panduan data",
-            "fakta": [(isi, sumber)],
-            "baris": [],
-            "skus": [],
-        }
+    if not skus and not ambigu and minta_panduan(q):
+        return _jawab_panduan(q, indeks)
+    if (
+        not skus
+        and cocok(DEFINITION, q)
+        and not cocok("prediksi|aktual|data|sku|produk|penjualan|bulan", q)
+    ):
+        return info("Pertanyaan ini di luar panduan data TokoSubur.", "di_luar_data")
     if cocok(
         "stok|persediaan|restok|restock|gudang|omzet|omset|harga|laba|rupiah|margin|"
         "akurasi|mae|rmse|penyebab|kenapa|mengapa|musiman|tanggal|per hari|harian|"
@@ -552,7 +672,6 @@ def analisis_penjualan(
         return info(
             "Pilih analisis yang tersedia: angka per produk, total, jumlah SKU, perbandingan atau peringkat."
         )
-    skus, ambigu = indeks.nama_produk(q)
     if ambigu:
         return info(
             "Nama ini dipakai beberapa SKU. Sebutkan kode yang dimaksud: "
@@ -570,7 +689,7 @@ def analisis_penjualan(
     if skus and not rujuk:
         for frag in re.split(r"\b(?:dan|vs|versus|dengan|dibanding(?:kan)?)\b", q):
             frag = frag.strip()
-            if not frag or indeks.nama_produk(frag)[0]:
+            if not frag or "produkterpilih" in frag:
                 continue
             if (
                 sebut_bulan(frag, s["lalu"])
@@ -628,16 +747,20 @@ def analisis_penjualan(
         cocok("tertinggi|terbesar", q) and cocok("terendah|terkecil", q)
     ):
         return info(
-            "Pilih satu arah untuk pertanyaan ini: tertinggi, terendah, naik, atau turun."
+            "Pilih satu arah untuk pertanyaan ini, tertinggi, terendah, naik, atau turun."
         )
     batas = re.search(
         r"\b(di atas|lebih dari|di bawah|kurang dari|minimal|setidaknya|maksimal)\s+(\d+(?:[,.]\d+)?)\b",
         raw,
     )
     if not skus and not (
-        batas or rank or hitung or total or ((status or nol or turun or naik) and daftar)
+        batas
+        or rank
+        or hitung
+        or total
+        or ((status or nol or turun or naik) and daftar)
     ):
-        kandidat = indeks.sarankan(q)
+        kandidat = [] if rujukan_jelas(q) else indeks.sarankan(q)
         if kandidat:
             return info(
                 "Coba sebutkan SKU yang sesuai: "
@@ -739,9 +862,7 @@ def analisis_penjualan(
             f"Realisasi {bulan(s['periode'])} belum tersedia dalam file ini.",
             "periode",
         )
-    populasi = (
-        [s["katalog"][k] for k in skus] if skus else list(s["katalog"].values())
-    )
+    populasi = [s["katalog"][k] for k in skus] if skus else list(s["katalog"].values())
     if status:
         populasi = [r for r in populasi if r["status"] == status]
     if nol:
@@ -854,7 +975,9 @@ def analisis_penjualan(
             f"{len(valid)} SKU dapat dibandingkan"
         )
     else:
-        judul = "Perbandingan " + ", ".join(skus) if len(skus) > 1 else "Rincian " + skus[0]
+        judul = (
+            "Perbandingan " + ", ".join(skus) if len(skus) > 1 else "Rincian " + skus[0]
+        )
     fakta = [(satu_bukti(r, s), r["sumber"]) for r in populasi]
     if len(populasi) == 2 and not rank and not daftar_global:
         kiri, kanan = populasi
@@ -909,9 +1032,26 @@ def hitung_stok(
         "sumber": row["sumber"],
         "flag": row["status"],
     }
-    if inv is None:
+    # Current stock is not a verified opening balance for the forecast month.
+    if (
+        not inv
+        or inv.get("jenis") == "operasional"
+        or inv.get("tanggal_stok", awal.isoformat()) != awal.isoformat()
+        or optional_number(inv.get("stok")) is None
+        or not inv.get("sumber")
+        or not inv.get("baris")
+    ):
         return h
-    st, lt, jadwal = inv["stok"], inv["lead"], inv["jadwal"]
+    st = Decimal(str(inv["stok"]))
+    lt = optional_number(inv.get("lead"), True)
+    jadwal = inv.get("jadwal")
+    if not isinstance(jadwal, dict) or any(
+        type(d) is not date or d < awal or optional_number(qty) is None
+        for d, qty in jadwal.items()
+    ):
+        jadwal = None
+    else:
+        jadwal = {d: Decimal(str(qty)) for d, qty in jadwal.items()}
     base = max(0, ke_atas(target - st))
     h.update(
         stok=st,
@@ -934,7 +1074,9 @@ def hitung_stok(
         diterima += jadwal.get(d, Decimal(0))
         defisit = p * (day + 1) / hari - st - diterima
         if defisit > 0:
-            h.update(risiko=True, riskqty=ke_atas(defisit), tanggal_risiko=d.isoformat())
+            h.update(
+                risiko=True, riskqty=ke_atas(defisit), tanggal_risiko=d.isoformat()
+            )
             break
     h["hari_dinilai"] = min(lt, hari)
     h["lintas_bulan"] = lt > hari
@@ -956,15 +1098,15 @@ def fakta_stok(h: dict[str, Any], s: dict[str, Any]) -> list[tuple[str, str]]:
     if h["stok"] is None:
         bukti.append(
             (
-                f"Jumlah yang perlu dipesan untuk {tag} belum bisa ditentukan. "
-                "Masukkan stok awal dan barang masuk terkonfirmasi beserta ETA. "
+                f"Kecukupan stok dan jumlah yang perlu dipesan untuk {tag} belum bisa ditentukan. Target stok adalah jumlah yang ingin tersedia saat awal bulan. "
+                "Masukkan stok awal bulan serta jumlah dan tanggal kedatangan barang yang sudah pasti. "
                 "Isi 0 jika sudah dipastikan tidak ada kiriman.",
                 "Cakupan inventori yang dipilih",
             )
         )
     else:
         asal = h["sumber_angka"]
-        prefix = "SIMULASI. " if asal.startswith("SIMULASI") else ""
+        prefix = "SIMULASI. " if "simulasi" in asal.casefold() else ""
         bukti.append(
             (
                 prefix
@@ -1038,95 +1180,70 @@ def fakta_stok(h: dict[str, Any], s: dict[str, Any]) -> list[tuple[str, str]]:
     return bukti
 
 
-def jelaskan_alert(
-    q: str,
-    indeks: Pencarian,
-    daftar: dict[str, dict[str, Any]] | None,
-    file: str,
-) -> dict[str, Any]:
-    if daftar is None:
-        return info(
-            "Untuk saran pembelian dalam satuan pemasok, data alert dashboard (`v_rekomendasi_restok`) "
-            "belum tersedia. Untuk simulasi per unit, tanyakan ‘Berapa restok KCL?’"
-        )
+def jelaskan_alert(q, indeks, daftar, file):
+    """Report the backend's purchasing unit without reconstructing missing attributes."""
+    ids, ambiguous = indeks.nama_produk(q)
+    if ambiguous or len(ids) > 1:
+        return info("Pilih satu SKU untuk melihat saran pembelian dashboard.", "ambigu")
     if not daftar:
         return info(
-            "Saat ini tidak ada SKU pada daftar alert pembelian dashboard (`v_rekomendasi_restok`).",
+            "Belum ada data alert pembelian. Kecukupan stok belum dapat disimpulkan.",
             "kosong",
         )
-    ids = [k for k in daftar if f" {normal(k)} " in f" {q} "]
     if not ids:
-        ids = [k for k, r in daftar.items() if f" {normal(r['nama'])} " in f" {q} "]
+        ids = [k for k in daftar if f" {normal(k)} " in f" {q} "]
     if len(ids) > 1:
-        return info("Pilih satu kode SKU dari alert: " + ", ".join(ids) + ".", "ambigu")
-    if not ids:
-        # Jika user menanyakan daftar alert dashboard secara umum (tanpa menyebut 1 SKU)
-        if cocok("daftar|apa saja|mana saja|produk mana|sku mana|prioritas|tampilkan|sebutkan|kritis", q):
-            urut = sorted(
-                daftar.values(),
-                key=lambda r: (r["stokSaatIni"], -r["selisihKebutuhanStok"], r["sku"]),
-            )[:8]
-            bukti_list: list[tuple[str, str]] = []
-            for r in urut:
-                sup = f" Supplier: {r['namaSupplier']}." if r.get("namaSupplier") else ""
-                bukti_list.append(
-                    (
-                        f"{r['nama']} ({r['sku']}): stok saat ini {angka(r['stokSaatIni'])} {r['satuanStok']} "
-                        f"(titik pesan ulang {angka(r['titikPesanUlang'])}), prediksi 30 hari "
-                        f"{angka(r['prediksiKebutuhan30Hari'])}, saran beli **{angka(r['saranJumlahBeli'])} "
-                        f"{r['satuanBeli']}** (lead time {angka(r['leadTimeHari'])} hari).{sup}",
-                        file + " " + r["lokasi"],
-                    )
-                )
-            return format_stok(
-                "stok_dashboard",
-                f"Daftar alert pembelian 30 hari dari {file} ({len(daftar)} SKU aktif)",
-                bukti_list,
-                [r["sku"] for r in urut],
-            )
+        return info("Pilih satu SKU untuk melihat saran pembelian dashboard.", "ambigu")
+    if not ids and not cocok(
+        "daftar|apa saja|mana saja|produk mana|sku mana|prioritas|tampilkan|sebutkan|kritis|kulak|dulu",
+        q,
+    ):
+        return info("Sebutkan satu SKU untuk melihat saran pembelian dashboard.")
+    if ids and any(k not in daftar for k in ids):
         return info(
-            "Sebutkan satu SKU yang ada dalam alert dashboard. SKU yang tidak muncul belum membuktikan stoknya aman."
+            f"Data dashboard untuk {', '.join(ids)} belum tersedia. Stok belum bisa dinilai.",
+            "kosong",
         )
-    k = ids[0]
-    r = daftar[k]
-    asal = file + " " + r["lokasi"]
-    alasan: list[str] = []
-    if r["stokSaatIni"] <= r["titikPesanUlang"]:
-        alasan.append("stok berada pada atau di bawah titik pesan ulang")
-    if r["selisihKebutuhanStok"] > 0:
-        alasan.append("stok belum menutup kebutuhan 30 hari ditambah cadangan")
-    bukti = [
-        (
-            f"Dashboard menyarankan pembelian {angka(r['saranJumlahBeli'])} {r['satuanBeli']} "
-            f"untuk {r['nama']} ({k}). Isi per pembelian {angka(r['isiPerPembelian'])} {r['satuanStok']}.",
-            asal,
+    selected = ids or list(daftar)[:8]
+    facts = []
+    for k in selected:
+        row = daftar[k]
+        unit, buy = row["satuanStok"], row["satuanBeli"]
+        ref = f"{file} {row['lokasi']}"
+        qty = row["saranJumlahBeli"]
+        verdict = (
+            f"Saran dashboard: {angka(qty)} {buy}."
+            if qty is not None and buy
+            else "Jumlah pembelian belum dapat dipastikan."
         )
-    ]
-    bukti.append(
-        (
-            f"Alasan yang terlihat pada data: {', dan '.join(alasan) or 'periksa detail alert sumber'}. "
-            f"Stok {angka(r['stokSaatIni'])}, titik pesan ulang {angka(r['titikPesanUlang'])}, "
-            f"prediksi 30 hari {angka(r['prediksiKebutuhan30Hari'])}, cadangan {angka(r['stokPengaman'])}, "
-            f"kekurangan {angka(r['selisihKebutuhanStok'])} {r['satuanStok']}. "
-            f"Lead time {angka(r['leadTimeHari'])} hari.",
-            asal,
-        )
-    )
-    minimum = 10 if r["satuanStok"] == "unit" else 1
-    bukti.append(
-        (
-            f"Aturan pembelian memakai minimal {minimum} {r['satuanBeli']} saat perlu memesan. "
-            "Jika ada kekurangan, backend membaginya dengan isi per pembelian dan membulatkan ke atas, "
-            "kemudian menerapkan minimum. Jika hanya batas pesan ulang yang tercapai, saran mengikuti minimum. "
-            "Jumlah pembelian di atas diambil langsung dari sumber alert.",
-            "v_rekomendasi_restok dan " + asal,
-        )
-    )
+        details = [f"{row['nama']} ({k}). {verdict}"]
+        if unit:
+            for key, title in (
+                ("stokSaatIni", "Stok saat ini"),
+                ("titikPesanUlang", "Titik pesan ulang"),
+                ("prediksiKebutuhan30Hari", "Kebutuhan 30 hari"),
+                ("stokPengaman", "Cadangan"),
+                ("selisihKebutuhanStok", "Kekurangan"),
+            ):
+                if row[key] is not None:
+                    details.append(f"{title} {angka(row[key])} {unit}.")
+            if buy and row["isiPerPembelian"]:
+                details.append(f"Isi per {buy} {angka(row['isiPerPembelian'])} {unit}.")
+        if row["leadTimeHari"] is not None:
+            details.append(f"Waktu pengiriman {row['leadTimeHari']} hari.")
+        if (
+            not unit
+            or not buy
+            or row["leadTimeHari"] is None
+            or not row["isiPerPembelian"]
+        ):
+            details.append("Rincian pemasok atau satuan belum lengkap.")
+        facts.append((" ".join(details), ref))
     return format_stok(
         "stok_dashboard",
-        "Alert operasional 30 hari dari " + file,
-        bukti,
-        ids,
+        f"Alert dashboard 30 hari · {file} · hanya SKU yang tercantum",
+        facts,
+        selected,
     )
 
 
@@ -1141,9 +1258,13 @@ def jawab_stok(
 ) -> dict[str, Any]:
     s = indeks.s
     q = normal(pertanyaan)
-    raw = pertanyaan.casefold()
+    raw = indeks.intent_text(pertanyaan)
+    if produk_tidak_lengkap(normal(raw)):
+        return info("Sebutkan kode SKU setiap produk agar perbandingan lengkap.")
     if cocok("omzet|omset|harga|modal|rupiah|laba|diskon|biaya", q):
-        return info("Perhitungan rupiah memerlukan data harga terpisah.", "di_luar_data")
+        return info(
+            "Perhitungan rupiah memerlukan data harga terpisah.", "di_luar_data"
+        )
     if cocok(
         "stok minimum|stok kritis|titik pesan ulang|reorder point|dashboard|"
         "satuan beli|berapa sak|berapa dus|berapa karton",
@@ -1170,7 +1291,7 @@ def jawab_stok(
             "periode",
         )
     ids, ambigu = indeks.nama_produk(q)
-    tanpa_angka_produk = " " + q + " "
+    tanpa_angka_produk = " " + normal(raw) + " "
     for k in ids + ambigu:
         for label in (s["katalog"][k]["nama"], k):
             tanpa_angka_produk = tanpa_angka_produk.replace(
@@ -1180,7 +1301,7 @@ def jawab_stok(
         r"\b(?:19|20)\d{2}(?:\s+(?:0[1-9]|1[0-2]))?\b", " ", tanpa_angka_produk
     )
     tanpa_angka_produk = re.sub(
-        r"\b(?:top|teratas)\s+\d{1,2}\b|\b\d{1,2}\s+(?:produk|sku|teratas)\b",
+        r"\b(?:top|teratas)\s+\d{1,2}\b|\b\d{1,2}\s+(?:produk|barang|sku|teratas)\b",
         " ",
         tanpa_angka_produk,
     )
@@ -1202,8 +1323,8 @@ def jawab_stok(
         if not ids:
             return info("Sebutkan SKU terlebih dahulu.")
     if ids:
-        for bagian in re.split(r"\b(?:dan|vs|versus)\b", q)[1:]:
-            if not indeks.nama_produk(bagian)[0] and not cocok(
+        for bagian in re.split(r"\b(?:dan|vs|versus)\b", normal(raw))[1:]:
+            if "produkterpilih" not in bagian and not cocok(
                 "mengapa|kenapa|kapan|berapa|apa|bagaimana|alasan|jelaskan|"
                 "prioritas|barang masuk|lead time|risiko|sku tadi",
                 bagian,
@@ -1213,7 +1334,9 @@ def jawab_stok(
                     + bagian
                     + ". Sebutkan kode SKU."
                 )
-    umum = cocok("rumus|apa itu|apa arti|cara (?:meng)?hitung|cara kerja|arti prioritas", q)
+    umum = cocok(
+        "rumus|apa itu|apa arti|cara (?:meng)?hitung|cara kerja|arti prioritas", q
+    )
     if umum and not ids:
         return format_stok(
             "stok_panduan",
@@ -1237,8 +1360,10 @@ def jawab_stok(
         "prioritas|prioritaskan|didahulukan|terbesar|teratas|top|produk mana|produk apa|sku mana|daftar|paling",
         q,
     )
-    if ranking and not ids and cocok(
-        "pupuk|pestisida|fungisida|kategori|merek|hanya|khusus", q
+    if (
+        ranking
+        and not ids
+        and cocok("pupuk|pestisida|fungisida|kategori|merek|hanya|khusus", q)
     ):
         return info(
             "Peringkat restok tersedia per SKU. Sebutkan SKU untuk membatasi kelompok."
@@ -1263,7 +1388,7 @@ def jawab_stok(
                 "Untuk peringkat, coba ‘3 SKU prioritas restok’."
             )
     if not ids and not ranking:
-        kandidat = indeks.sarankan(q)
+        kandidat = [] if rujukan_jelas(q) else indeks.sarankan(q)
         return info(
             "Sebutkan SKU, misalnya ‘Berapa restok KCL dan kenapa?’."
             + (" Kandidat: " + ", ".join(kandidat) if kandidat else "")
@@ -1331,13 +1456,20 @@ def analisis(
     | None = None,
 ) -> dict[str, Any]:
     q = normal(pertanyaan)
-    if cocok(POLA_STOK, q) or cocok(
+    masked = indeks.intent_text(pertanyaan)
+    if lintas_bulan(masked):
+        return _batas_bulan(indeks.s)
+    if (
+        "produkterpilih" not in masked
+        and minta_panduan(q)
+        and periksa_waktu(masked, indeks.s)
+    ):
+        return _jawab_panduan(q, indeks)
+    if cocok(POLA_STOK, normal(masked)) or cocok(
         "alert dashboard|alert pembelian|berapa sak|berapa dus|berapa karton", q
     ):
         data = (
-            ({}, "Tanpa inventori", None, "")
-            if konteks_stok is None
-            else konteks_stok
+            ({}, "Tanpa inventori", None, "") if konteks_stok is None else konteks_stok
         )
         return jawab_stok(pertanyaan, indeks, sebelumnya, *data)
     return analisis_penjualan(pertanyaan, indeks, sebelumnya)
@@ -1348,79 +1480,62 @@ def analisis(
 # ---------------------------------------------------------------------------
 
 
+def opsi_narasi(fakta: dict[str, str]) -> dict[str, list[str]]:
+    """Only allow complete statements derived on the server, per evidence ID."""
+    options = {}
+    for key, fact in fakta.items():
+        options[key] = [fact]
+        # Parse only the canonical product evidence from satu_bukti().
+        row = re.match(
+            r"^.*? \(([^()]+)\)(?: —|,) prediksi (\w+ \d{4}) ([\d.,]+) unit, "
+            r"aktual (\w+ \d{4}) ([\d.,]+) unit, selisih (-?[\d.,]+) unit, "
+            r"perubahan ([+-]?[\d.,]+%|tidak terdefinisi karena aktual nol)\.(?: Status:|$)",
+            fact,
+        )
+        if not row:
+            continue
+        sku, bulan_pred, pred, bulan_akt, akt, delta, pct = row.groups()
+        options[key] += [
+            f"Prediksi {sku} {bulan_pred} adalah {pred} unit.",
+            f"Penjualan {sku} yang tercatat pada {bulan_akt} adalah {akt} unit.",
+        ]
+        if delta.lstrip("-") != "0,00":
+            direction = "turun" if delta.startswith("-") else "naik"
+            options[key].append(
+                f"{sku} diprediksi {direction} {delta.lstrip('-')} unit."
+            )
+            if pct.endswith("%") and pct.lstrip("-") != "0,00%":
+                options[key].append(f"{sku} diprediksi {direction} {pct.lstrip('-')}.")
+    return options
+
+
 def cek_narasi(data: Any, fakta: dict[str, str]) -> list[str]:
-    klaim = data.get("kalimat") if isinstance(data, dict) else None
-    if not isinstance(klaim, list) or not 1 <= len(klaim) <= 5:
+    """Fail closed: bind each sentence, unit, period and SKU to its evidence."""
+    rows = data.get("kalimat") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 3:
         raise ValueError("Format narasi tidak cocok.")
-
-    def angka_dan_arah(teks: str) -> set[tuple[str, bool, bool]]:
-        temuan = re.findall(
-            r"(?<![\w])[-+]?\d+(?:[.,]\d+)*(?:\s?%)?(?![\w])",
-            teks,
-        )
-        hasil: set[tuple[str, bool, bool]] = set()
-        for item in temuan:
-            nilai = item.strip()
-            negatif = nilai.startswith("-")
-            positif = nilai.startswith("+")
-            bersih = nilai.lstrip("+-").replace(" ", "")
-            hasil.add((bersih, negatif, positif))
-        return hasil
-
-    def cek_arah(teks: str, referensi: str) -> bool:
-        t_low = teks.lower()
-        r_low = referensi.lower()
-        kata_turun = (
-            "turun",
-            "menurun",
-            "penurunan",
-            "berkurang",
-            "lebih rendah",
-            "menyusut",
-        )
-        kata_naik = (
-            "naik",
-            "meningkat",
-            "peningkatan",
-            "bertambah",
-            "lebih tinggi",
-        )
-        ada_negatif = bool(re.search(r"(?<!\w)-\d", r_low))
-        ada_positif = bool(re.search(r"(?<!\w)\+\d", r_low))
-        menyatakan_turun = any(k in t_low for k in kata_turun)
-        menyatakan_naik = any(k in t_low for k in kata_naik)
-        if ada_negatif and menyatakan_naik:
-            return False
-        if ada_positif and menyatakan_turun:
-            return False
-        return True
-
-    hasil: list[str] = []
-    for item in klaim:
-        if not isinstance(item, dict):
-            raise ValueError("Format klaim tidak valid.")
-        teks = item.get("teks")
-        refs = item.get("bukti")
+    options = opsi_narasi(fakta)
+    lines = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Klaim tidak valid.")
+        refs = row.get("bukti")
         if (
-            not isinstance(teks, str)
-            or not teks.strip()
-            or not isinstance(refs, list)
-            or not refs
+            not isinstance(refs, list)
+            or len(refs) != 1
+            or not isinstance(refs[0], str)
+            or refs[0] not in options
         ):
-            raise ValueError("Klaim belum memiliki bukti.")
-        if not all(isinstance(k, str) and k in fakta for k in refs):
-            raise ValueError("Referensi tidak ditemukan.")
-        referensi = " ".join(fakta[k] for k in refs)
-        angka_bukti = angka_dan_arah(referensi)
-        angka_klaim = angka_dan_arah(teks)
-        nilai_bukti = {a[0] for a in angka_bukti}
-        nilai_klaim = {a[0] for a in angka_klaim}
-        if not nilai_klaim <= nilai_bukti:
-            raise ValueError("Ada angka yang tidak cocok dengan referensinya.")
-        if not cek_arah(teks, referensi):
-            raise ValueError("Arah perubahan tidak sesuai dengan bukti.")
-        hasil.append(teks.strip() + " [" + ", ".join(dict.fromkeys(refs)) + "]")
-    return hasil
+            raise ValueError("Setiap klaim harus merujuk satu ID bukti yang cocok.")
+        ref = refs[0]
+        value = row.get("teks")
+        if not isinstance(value, str) or value.strip() not in options[ref]:
+            raise ValueError("Klaim di luar daftar fakta.")
+        # Never render free-form provider text, even when it looks numeric.
+        line = options[ref][options[ref].index(value.strip())] + f" [{ref}]"
+        if line not in lines:
+            lines.append(line)
+    return lines
 
 
 def validate_stock_highlights(data: Any, bukti: dict[str, str]) -> list[str]:
@@ -1439,139 +1554,707 @@ def validate_stock_highlights(data: Any, bukti: dict[str, str]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def extract_conversation_state(
-    history: list[dict[str, str]], indeks: Pencarian
-) -> tuple[list[str], list[str] | None, str | None]:
-    """
-    Mengekstrak konteks percakapan sebelumnya secara stateless dari array `history`:
-    - `sebelumnya`: daftar SKU terakhir yang dibahas pada turn sebelumnya.
-    - `tunggu_perbandingan_skus`: daftar SKU dasar jika turn sebelumnya meminta
-      klarifikasi produk ambigu dalam pertanyaan perbandingan.
-    - `last_user_question`: pertanyaan user terakhir yang memiliki fakta untuk
-      menjawab pertanyaan lanjutan ("kenapa?", "jelaskan lebih detail").
-    """
-    sebelumnya: list[str] = []
-    tunggu_skus: list[str] | None = None
-    last_user_question: str | None = None
-
-    if not history:
-        return sebelumnya, tunggu_skus, last_user_question
-
-    # Cek apakah balasan asisten terakhir meminta disambiguasi SKU saat membandingkan
-    if history[-1].get("role") == "assistant":
-        last_assistant = history[-1].get("content", "")
-        is_ambigu_prompt = any(
-            marker in last_assistant
-            for marker in (
-                "Pilih kode yang dimaksud:",
-                "Sebutkan kode yang dimaksud:",
-                "Sebutkan satu kode:",
-            )
-        )
-        if is_ambigu_prompt and len(history) >= 2 and history[-2].get("role") == "user":
-            prev_q = normal(history[-2].get("content", ""))
-            if re.search(POLA_BANDING, prev_q):
-                base_skus, _ = indeks.nama_produk(prev_q)
-                if not base_skus:
-                    # Cari SKU dari pesan sebelum pertanyaan ambigu tersebut
-                    for msg in reversed(history[:-2]):
-                        found, _ = indeks.nama_produk(normal(msg.get("content", "")))
-                        if found:
-                            base_skus = found[:4]
-                            break
-                if base_skus:
-                    tunggu_skus = list(dict.fromkeys(base_skus))
-
-    # Ekstrak SKU terakhir yang muncul di riwayat (prioritaskan pesan terbaru)
-    for msg in reversed(history):
-        found, _ = indeks.nama_produk(normal(msg.get("content", "")))
-        if found:
-            sebelumnya = found[:5]
-            break
-
-    # Cari pertanyaan user terakhir yang bukan sekadar pertanyaan lanjutan singkat
-    for msg in reversed(history):
-        if msg.get("role") == "user":
-            txt = msg.get("content", "").strip()
-            if txt:
-                last_user_question = txt
-                break
-
-    return sebelumnya, tunggu_skus, last_user_question
+RESET = r"mulai (?:dari awal|ulang|topik baru)|ganti topik|topik baru|reset|lupakan (?:semua|tadi|sebelumnya)"
+OTHER = r"produk lain|barang lain|sku lain|yang lain"
+BULK = r"semua|seluruh|toko|peringkat|top|terlaris|laris|terjual paling banyak|daftar|katalog|omzet|omset|kanal|tertinggi|terendah|apa saja|apa aja|barang apa|produk apa|mana yang"
+STOCK_SLANG = r"nyetok|nyetokin|kulakan|ngestok|nambah stok|kehabisan|abis|stokku|restokin|restocknya"
+WHY = r"kenapa|mengapa|kok|sebab|penyebab|alasan"
+FOLLOW = (
+    r"stoknya|stok|cukup|persediaan|itu|ini|tadi|tersebut|keduanya|dua produk|dua duanya|"
+    r"terus|lanjut|artinya|maksudnya|kenapa|mengapa|berapa|turun|naik|selisih|nya|gimana|jelaskan|persen"
+)
+DEFINITION = r"apa arti|apa itu|apa maksud|apa beda|apa bedanya|pengertian|jelaskan istilah|cara menghitung|rumus|cakupan data|arti dari"
+POPULAR = r"terlaris|laris|paling laku|terbanyak terjual|terjual paling banyak|paling banyak terjual|paling banyak dibeli"
 
 
-def run_stateless_rag(
-    pertanyaan: str,
-    indeks: Pencarian,
-    history: list[dict[str, str]],
-    konteks_stok: tuple[
-        dict[str, dict[str, Any]], str, dict[str, dict[str, Any]] | None, str
-    ],
-) -> tuple[dict[str, Any], str | None]:
-    """
-    Menjalankan alur 5 cabang `tanya()` dari notebook secara stateless.
-    Mengembalikan `(hasil_analisis, catatan_konteks)`.
-    """
-    pertanyaan_asli = pertanyaan.strip()
-    q = normal(pertanyaan_asli)
-    sebelumnya, tunggu_skus, last_user_question = extract_conversation_state(
-        history, indeks
+_SHORT_WORDS = {
+    "brp": "berapa",
+    "brapa": "berapa",
+    "gmn": "bagaimana",
+    "gimana": "bagaimana",
+    "gimna": "bagaimana",
+    "klo": "kalau",
+    "yg": "yang",
+    "udh": "sudah",
+    "skrg": "sekarang",
+    "knp": "kenapa",
+    "trs": "terus",
+    "trus": "terus",
+    "kalo": "kalau",
+    "gini": "begini",
+    "msih": "masih",
+    "msh": "masih",
+    "sampe": "sampai",
+    "kedepan": "ke depan",
+    "bln": "bulan",
+    "gk": "nggak",
+    "ngga": "nggak",
+    "stokny": "stoknya",
+    "brg": "barang",
+    "bkl": "bakal",
+    "abis": "habis",
+    "stock": "stok",
+    "stocknya": "stoknya",
+}
+_SHORT_PATTERN = re.compile(r"\b(?:" + "|".join(_SHORT_WORDS) + r")\b", re.I)
+
+
+def bersihkan_pertanyaan(text: str) -> str:
+    text = re.sub(
+        r"^(?:halo|hai|hi|hello|selamat (?:siang|pagi|sore|malam))\b[\s,!.:]*",
+        "",
+        text.strip(),
+        flags=re.I,
     )
+    return _SHORT_PATTERN.sub(lambda m: _SHORT_WORDS[m[0].casefold()], text)
 
-    skus_baru, ambigu = indeks.nama_produk(q)
-    minta_banding = bool(re.search(POLA_BANDING, q))
-    catatan_konteks: str | None = None
 
-    # 1. Nama produk ambigu -> minta pengguna memilih kode SKU
-    if ambigu:
-        hasil = {
-            "jenis": "ambigu",
-            "pesan": (
-                "Nama produk tersebut memiliki beberapa SKU. "
-                "Pilih kode yang dimaksud: " + ", ".join(ambigu) + "."
-            ),
-            "fakta": [],
-            "baris": [],
-            "skus": [],
+def _stock(q: str) -> bool:
+    return cocok(POLA_STOK + "|" + STOCK_SLANG, q)
+
+
+# Fokus direkonstruksi dari pesan pengguna untuk tiap permintaan, tanpa memori global.
+_Topic = Literal[
+    "sales",
+    "balance",
+    "plan",
+    "alert",
+    "popular",
+    "guide",
+    "trend_up",
+    "trend_down",
+]
+
+
+@dataclass(frozen=True)
+class _Focus:
+    last: str = ""
+    topic: _Topic = "sales"
+    products: tuple[str, ...] = ()
+    pair: tuple[str, ...] = ()
+    candidates: tuple[str, ...] = ()
+    pending: str = ""
+    issue: str = ""
+    note: str | None = None
+
+
+_ORDINALS = {
+    "pertama": 0,
+    "kesatu": 0,
+    "satu": 0,
+    "1": 0,
+    "ke 1": 0,
+    "kedua": 1,
+    "dua": 1,
+    "2": 1,
+    "ke 2": 1,
+    "ketiga": 2,
+    "3": 2,
+    "ke 3": 2,
+}
+_CHOICE_SUFFIX = r"(?: (?:saja|aja|dong|ya|yah|deh|kak|tolong|makasih)){0,5}"
+
+
+def _select(text: str, idx: Pencarian, state: _Focus) -> str | None:
+    """Gabungkan hanya jawaban pilihan yang sah dengan permintaan tertunda."""
+    if not state.pending:
+        return None
+    short = re.sub(
+        r"^(?:(?:saya|aku|pilih|yang|sku|kode|nomor|no|maksudku|maksudnya) ){1,5}",
+        "",
+        normal(text),
+    )
+    short = re.sub(_CHOICE_SUFFIX + r"$", "", short)
+    pos = _ORDINALS.get(short)
+    if pos is not None and pos < len(state.candidates):
+        selected = state.candidates[pos]
+    else:
+        selected = next((k for k in state.candidates if normal(k) == short), None)
+    if not selected:
+        return None
+
+    def replace(m):
+        return selected if selected in idx.nama.get(normal(m[0]), []) else m[0]
+
+    return idx.alias.sub(replace, state.pending)
+
+
+# Periksa kata sisa sesudah menghapus penanda wacana dan rentang waktu.
+# Nama asing yang tersisa harus memicu klarifikasi, termasuk setelah "kalau".
+_DISCOURSE = re.compile(
+    r"\b(?:(?:kalau|kalo|jika|jadi|nah|terus|lalu) (?:be)?gitu|"
+    r"(?:kalau|kalo|jika) (?:demikian|seperti itu)|(?:kira ){1,2}kira|"
+    r"(?:sampai|hingga|sampe|sampai dengan|buat|untuk|sampai ke) (?:di )?(?:akhir|ujung|pertengahan) bulan(?: ini)?|"
+    r"akhir bulan|menurut (?:kamu|anda)|ngomong ngomong|"
+    r"nih|deh|sih|dong|kak|min|nah|ya|yah|lho|loh|tuh|gitu|begitu)\b"
+)
+_FOLLOWUP_WORDS = frozenset(
+    (
+        "stok stoknya stock sisa sisanya sekarang saat ini tadi nya produknya barangnya "
+        "produk tersebut yang barusan sku untuk terus lalu apakah masih kira cukup cukupkah "
+        "aman ga gak ngak enggak engga nggak tidak bagaimana kalau kalo jika jadi perlu "
+        "harus aku saya kita beli pesan dibeli dipesan restok restock berapa banyak unit "
+        "kulak kulakan nyetok kehabisan bakal bisa akan habis abis kapan risiko gudang di "
+        "ada persediaan persediaannya kenapa mengapa kok sebab penyebab penyebabnya alasan "
+        "alasannya dijelaskan jelaskan lebih detail hasilnya hasil maksudnya artinya apa "
+        "prediksi prediksinya penjualan penjualannya naik turun selisih beda persen "
+        "dibanding dibandingkan dengan bandingkan keduanya dua kedua bulan sebelumnya aktual "
+        "hari tolong berarti saja semua ulang dan sudah terkini jumlah jumlahnya buat barang "
+        "dulunya stokku kemungkinan tersedia minta soal jenis lagi itu cukupnya kekurangan "
+        "nggaknya belinya tambahin butuh perluin cek tersisa jadinya malah habisnya satu "
+        "pertama kesatu nomor no akhir sampai nanti tahan habiskan posisi saldo aktualnya "
+        "dashboard saran rekomendasi alert pengiriman pemasok mencukupi sampe hingga bakalan "
+        "besok depan seminggu sebulan minggu ke dapat benar betul mesti taruh bisakah kurang "
+        "bantu cekin tambahkan sekiranya banget tersebutkah demikian biar kira-kira dilihat "
+        "kiranya belum sekalian sewajarnya "
+    ).split()
+)
+
+
+def rujukan_jelas(q: str) -> bool:
+    rest = _DISCOURSE.sub(" ", q)
+    # Angka yang dikutip pengguna hanya menandai pertanyaan, tidak masuk perhitungan.
+    if cocok("beli|kulak|pesan|dibeli|dipesan", q) and cocok(
+        "berarti|harus|sama dengan|mesti|perlu", q
+    ):
+        rest = re.sub(r"\b\d+(?: \d+)?(?= unit\b|$)", " ", rest)
+    return bool(rest.strip()) and set(rest.split()) <= _FOLLOWUP_WORDS
+
+
+def produk_tidak_lengkap(q: str) -> bool:
+    """Nama lengkap sudah ditandai sebelum memeriksa konjungsi."""
+    if "produkterpilih" not in q:
+        return False
+    fragments = re.split(r"\b(?:dan|atau|vs|versus)\b", q)
+    if len(fragments) < 2:
+        return False
+    for part in fragments:
+        if "produkterpilih" in part:
+            continue
+        if not part.strip():
+            return True
+        stop = {
+            "lead",
+            "time",
+            "risiko",
+            "prioritas",
+            "cadangan",
+            "barang",
+            "masuk",
+            "aktualnya",
+            "realisasi",
+            "berapa",
+            "persentase",
+            "proyeksi",
+            "stok",
+            "restok",
+            "saran",
+            "pengaman",
+            "perubahan",
+            "alasannya",
+            "penjelasannya",
+            "perbandingan",
+            "kebutuhan",
+            "titik",
+            "minimum",
+            "prediksi",
+            "pembelian",
         }
-        return hasil, None
+        stop.update(m.casefold() for m in NAMA_BULAN)
+        if any(
+            t not in _FOLLOWUP_WORDS and t not in stop and not t.isdigit()
+            for t in part.split()
+        ):
+            return True
+    return False
 
-    # 2. Melanjutkan perbandingan setelah klarifikasi SKU ambigu
-    if tunggu_skus and skus_baru:
-        skus_gabungan = list(dict.fromkeys(tunggu_skus + skus_baru))
-        query_analisis = "bandingkan " + " dan ".join(skus_gabungan)
-        hasil = analisis_penjualan(query_analisis, indeks, skus_gabungan)
-        catatan_konteks = "Melanjutkan perbandingan sebelumnya."
-        return hasil, catatan_konteks
 
-    # 3. Perbandingan langsung >= 2 SKU
-    if minta_banding and len(skus_baru) >= 2 and not cocok(POLA_STOK, q):
-        hasil = analisis_penjualan(pertanyaan_asli, indeks, skus_baru)
-        return hasil, None
+_ALERT_WORDS = r"stok minimum|stok kritis|titik pesan ulang|reorder point|alert|satuan beli|berapa (?:sak|dus|karton)"
+_STOCK_WORDS = r"stok|stoknya|persediaan(?:nya)?|saldo|sisa|sisanya|stokku|tersisa"
+_ADEQUACY = r"cukup|cukupkah|mencukupi|aman|habis|kehabisan|kekurangan|tahan|risiko"
+_NOW = r"sekarang|hari ini|saat ini|terkini|real time"
+_SHORT_ITEM = re.compile(
+    r"(?:(?:terus|lalu|kalau|kalo|bagaimana|dengan|untuk|yang|dan|produk|sku|nah|sama|selanjutnya) ){0,6}"
+    r"produkterpilih(?: (?:bagaimana|sendiri|tadi|ya|dong|nih|aja|saja)){0,4}"
+)
+_BOTH = r"keduanya|dua produk tadi|kedua produk|dua duanya|dua barang tadi"
+_ORDINAL = re.compile(
+    r"\b(?:yang|produk|barang|sku|nomor) (pertama|kesatu|kedua|1|2|ke 1|ke 2)\b"
+)
+_STOCK_TOPICS = {"balance", "plan", "alert"}
 
-    # 4. Pertanyaan lanjutan singkat tanpa SKU baru (mis. "kenapa?", "jelaskan lebih detail")
+
+def _stock_topic(q: str, prior: _Topic) -> _Topic:
+    if cocok(_ALERT_WORDS, q) or (cocok("dashboard", q) and _stock(q)):
+        return "alert"
+    stock = cocok(_STOCK_WORDS, q)
+    if stock and cocok(_NOW, q):
+        return "balance"
+    if cocok(
+        "kulak|pesan|beli|restok|restock|cadangan|target|awal bulan|akhir bulan|rencana|kehabisan|kiriman|lead time",
+        q,
+    ):
+        return "plan"
     if (
-        last_user_question
-        and not skus_baru
-        and bool(re.search(POLA_LANJUTAN, q))
-        and not cocok("total|jumlah|peringkat|top|tertinggi|terendah|daftar|apa itu|rumus", q)
-        and not cocok(
-            "omzet|omset|harga|rupiah|shopee|tokopedia|tiktok|offline|per kanal|kritis",
+        stock
+        and not cocok(_ADEQUACY, q)
+        and cocok(
+            "berapa|cek|jumlah|tersisa|sisa|sisanya|ada|aktual|tercatat|tersedia|saldo",
             q,
         )
     ):
-        # Coba analisis ulang pertanyaan langsung dulu (misal "bandingkan keduanya")
-        hasil_langsung = analisis(pertanyaan_asli, indeks, sebelumnya, konteks_stok)
-        if hasil_langsung.get("fakta"):
-            return hasil_langsung, None
-        # Jika tidak menghasilkan fakta baru, re-evaluasi pertanyaan user terakhir
-        hasil_prev = analisis(last_user_question, indeks, sebelumnya, konteks_stok)
-        if hasil_prev.get("fakta"):
-            return hasil_prev, "Menggunakan konteks hasil analisis sebelumnya."
+        return "balance"
+    if (
+        prior == "balance"
+        and cocok(WHY, q)
+        and not cocok(r"prediksi|penjualan|forecast|aktual|selisih", q)
+    ):
+        return "balance"
+    if (stock or cocok(_ADEQUACY, q)) and prior == "balance":
+        return "balance"
+    if _stock(q) or stock or cocok(_ADEQUACY, q):
+        return "plan"
+    return "sales"
 
-    # 5. Pertanyaan standar
-    hasil = analisis(pertanyaan_asli, indeks, sebelumnya, konteks_stok)
-    return hasil, None
+
+def _metric_reply(q: str) -> bool:
+    """Jawaban atas klarifikasi peringkat boleh memuat metrik, bulan dan tahun."""
+    if not cocok(
+        r"aktual|realisasi|tercatat|terjual|penjualan|prediksi|forecast|omzet|omset|rupiah|unit",
+        q,
+    ):
+        return False
+    allowed = {
+        "yang",
+        "berdasarkan",
+        "jumlah",
+        "dari",
+        "untuk",
+        "periode",
+        "bulan",
+        "lalu",
+        "sebelumnya",
+        "pada",
+        "aja",
+        "saja",
+        "ya",
+        "dong",
+        "aktual",
+        "realisasi",
+        "tercatat",
+        "terjual",
+        "penjualan",
+        "prediksi",
+        "forecast",
+        "omzet",
+        "omset",
+        "rupiah",
+        "unit",
+        "kalau",
+        "kalo",
+        "pilih",
+        "saya",
+        "aku",
+        "total",
+        "nilai",
+    }
+    allowed.update(w for name in NAMA_BULAN for w in (name.lower(), name[:3].lower()))
+    return all(t in allowed or t.isdigit() for t in q.split())
+
+
+def _advance(message: str, idx: Pencarian, previous: _Focus) -> _Focus:
+    """Selesaikan satu giliran sebelum memilih sumber. Tidak menyalin nilai dari riwayat."""
+    raw = bersihkan_pertanyaan(message)
+    choice = _select(raw, idx, previous)
+    text = choice or raw
+    q = normal(idx.intent_text(text))
+    ids, options = idx.nama_produk(normal(text))
+    if cocok(RESET, q):
+        return _Focus(
+            issue="Baik, kita mulai topik baru. Produk apa yang ingin dibahas?"
+        )
+    if not ids and not options and cocok(OTHER, q):
+        return _Focus(
+            issue="Produk lain yang mana? Tuliskan nama atau kode SKU yang ingin dibahas."
+        )
+    # Koreksi eksplisit menggantikan produk, bukan permintaan perbandingan.
+    if re.match(r"^bukan\s+", text, re.I) and (len(ids) > 1 or options):
+        parts = re.split(
+            r"(?:,|\b(?:tapi|melainkan|maksud(?:nya|ku| (?:saya|aku))?)\b)\s*",
+            text,
+            flags=re.I,
+        )
+        correction = parts[-1].strip()
+        if len(parts) > 1 and idx.nama_produk(normal(correction)) != ([], []):
+            text = correction
+            ids, options = idx.nama_produk(normal(text))
+            q = normal(idx.intent_text(text))
+    if not ids and not options and minta_panduan(q):
+        return _Focus(last=text, topic="guide")
+    if not options and produk_tidak_lengkap(q):
+        return _Focus(
+            issue="Ada nama produk yang belum dikenali. Sebutkan kode SKU setiap produk."
+        )
+    if (
+        not ids
+        and not options
+        and previous.topic in ("trend_up", "trend_down")
+        and _metric_reply(q)
+    ):
+        direction = "naik" if previous.topic == "trend_up" else "turun"
+        text = f"Produk yang {direction} {text}"
+        q = normal(idx.intent_text(text))
+    if not ids and not options and previous.topic == "popular" and _metric_reply(q):
+        text = f"{batas_peringkat(normal(previous.last), 1)} produk terlaris {text}"
+        q = normal(idx.intent_text(text))
+    if not ids and not options and cocok(POPULAR, q):
+        return _Focus(last=text, topic="popular")
+    if (
+        not ids
+        and not options
+        and not _stock(q)
+        and cocok("barang|produk|apa saja|apa aja|mana|daftar", q)
+    ):
+        if cocok("turun|menurun|anjlok", q):
+            return _Focus(last=text, topic="trend_down")
+        if cocok("naik|meningkat", q):
+            return _Focus(last=text, topic="trend_up")
+
+    if options:
+        # Selesaikan satu kelompok nama sekaligus. Urutan pilihan sama dengan yang ditampilkan.
+        candidates = next(
+            (
+                tuple(idx.nama[normal(m[0])])
+                for m in idx.alias.finditer(text)
+                if set(idx.nama.get(normal(m[0]), [])).intersection(options)
+            ),
+            tuple(options),
+        )
+        topic = (
+            previous.topic
+            if _SHORT_ITEM.fullmatch(q)
+            else _stock_topic(q, previous.topic)
+        )
+        return _Focus(last=text, topic=topic, pending=text, candidates=candidates)
+    if previous.candidates and not ids and not cocok(BULK + "|" + DEFINITION, q):
+        if not cocok(
+            r"omzet|transaksi|ringkasan|per kanal|total|semua|daftar|reset", q
+        ):
+            return previous
+
+    note = (
+        "Melanjutkan perbandingan sebelumnya."
+        if choice and re.search(POLA_BANDING, q)
+        else None
+    )
+    if (
+        len(ids) == 1
+        and len(previous.products) == 1
+        and ids[0] != previous.products[0]
+        and re.fullmatch(
+            r"(?:kalau )?(?:bandingkan|dibandingkan|dibanding) (?:sama |dengan )?produkterpilih(?: bagaimana)?",
+            q,
+        )
+    ):
+        ids = [previous.products[0], ids[0]]
+        text = "Bandingkan " + " dan ".join(ids)
+        q = normal(idx.intent_text(text))
+
+    topic = _stock_topic(q, previous.topic)
+    if ids and _SHORT_ITEM.fullmatch(q) and previous.topic in _STOCK_TOPICS:
+        topic = previous.topic
+    pair = tuple(ids) if len(ids) == 2 else ()
+    if (
+        len(ids) == 1
+        and len(previous.products) == 1
+        and tuple(ids) != previous.products
+    ):
+        pair = previous.products + tuple(ids)
+
+    if choice and len(ids) == 1 and len(previous.candidates) == 2:
+        pair = previous.candidates
+
+    if not ids and not cocok(BULK + "|" + DEFINITION, q):
+        both = cocok(_BOTH, q)
+        ordinal = _ORDINAL.search(q)
+        focus = previous.products
+        if both:
+            if not previous.pair:
+                return _Focus(issue="Sebutkan dua SKU yang ingin dibandingkan.")
+            focus = previous.pair
+        elif ordinal:
+            if not previous.pair:
+                return _Focus(
+                    issue="Urutan produk belum jelas. Sebutkan kode SKU yang ingin diperiksa."
+                )
+            focus = (previous.pair[_ORDINALS[ordinal[1]]],)
+        possible = (
+            topic in _STOCK_TOPICS
+            or both
+            or ordinal
+            or cocok(FOLLOW, q)
+            or cocok(
+                r"prediksi(?:nya)?|forecast|aktual(?:nya)?|penjualan(?:nya)?|bagaimana|alasan",
+                q,
+            )
+            or re.search(POLA_LANJUTAN, q)
+        )
+        if focus and possible:
+            allowed = rujukan_jelas(_ORDINAL.sub("yang tadi", q))
+            if not allowed and topic in _STOCK_TOPICS:
+                return _Focus(
+                    issue="Boleh sebutkan nama atau SKU produk yang dimaksud?"
+                )
+            if allowed:
+                if len(focus) > 1 and not both:
+                    return _Focus(
+                        last=text,
+                        products=focus,
+                        pair=previous.pair,
+                        topic=topic,
+                        issue="Produk mana yang dimaksud, "
+                        + ", ".join(focus)
+                        + " atau keduanya?",
+                    )
+                ids = list(focus)
+                pair = previous.pair
+                if (
+                    previous.topic in _STOCK_TOPICS
+                    and topic == "sales"
+                    and (
+                        both
+                        or ordinal
+                        or cocok(WHY, q)
+                        or q in ("maksudnya", "artinya", "berapa", "kenapa bisa begitu")
+                    )
+                    and not cocok(
+                        r"prediksi|aktual|forecast|penjualan|selisih|persen|turun|naik",
+                        q,
+                    )
+                ):
+                    topic = previous.topic
+                if ordinal:
+                    text = _ORDINAL.sub("yang tadi", normal(text))
+                text = " dan ".join(ids) + " " + text
+    return _Focus(last=text, topic=topic, products=tuple(ids), pair=pair, note=note)
+
+
+def _focus(history, idx):
+    state = _Focus()
+    for msg in (history or [])[-20:]:
+        if msg.get("role") == "user" and str(msg.get("content") or "").strip():
+            state = _advance(str(msg["content"]), idx, state)
+    return state
+
+
+def extract_conversation_state(history, indeks):
+    state = _focus(history, indeks)
+    return list(state.products), list(state.candidates) or None, state.last or None
+
+
+def resolve_turn(message: str, idx: Pencarian, history) -> _Focus:
+    return _advance(message, idx, _focus(history, idx))
+
+
+def _saldo_sekarang(ids, q, inv):
+    if (
+        re.search(r"\b(?:19|20)\d{2}\b", q)
+        or any(cocok(m.lower() + "|" + m[:3].lower(), q) for m in NAMA_BULAN)
+        or cocok(
+            "bulan lalu|bulan depan|kemarin|minggu lalu|tahun lalu|awal bulan|akhir bulan",
+            q,
+        )
+    ):
+        return info(
+            "Stok saat ini tidak menunjukkan saldo bulan tertentu. Sebutkan satu periode yang ingin diperiksa.",
+            "periode",
+        )
+    if not ids:
+        return info("Sebutkan satu SKU untuk memeriksa stok operasional saat ini.")
+    facts = []
+    for k in ids:
+        it = inv.get(k)
+        if not it or it.get("jenis") != "operasional" or it.get("stok") is None:
+            line = f"Stok {k} saat ini belum tersedia di data yang diterima. Periksa menu inventori."
+            source = "Cakupan inventori operasional"
+        elif not it.get("unit"):
+            line = (
+                f"Data satuan stok {k} belum tersedia. Periksa rincian inventori toko."
+            )
+            source = it["sumber"]
+        else:
+            line = f"Stok operasional {k} yang tercatat adalah {angka(it['stok'])} {it['unit']}."
+            if cocok(_ADEQUACY + "|restok|kulak", q):
+                line += " Kecukupannya perlu dinilai dengan kebutuhan untuk periode yang sama dan jadwal kiriman."
+            source = it["sumber"]
+        if cocok(WHY, q) and cocok("naik|turun|berkurang|bertambah", q):
+            line += (
+                " Perubahan stok dan penyebabnya perlu diperiksa dari riwayat mutasi."
+            )
+        facts.append((line, source))
+    return format_stok("stok_kini", "Stok operasional", facts, ids)
+
+
+def run_stateless_rag(pertanyaan, indeks, history, konteks_stok):
+    return jawab_giliran(
+        resolve_turn(pertanyaan, indeks, history), indeks, konteks_stok
+    )
+
+
+def jawab_giliran(turn: _Focus, indeks: Pencarian, konteks_stok):
+    if turn.issue:
+        return info(turn.issue), None
+    if turn.candidates:
+        return info(
+            "Nama produk memiliki beberapa SKU. Pilih kode yang dimaksud: "
+            + ", ".join(turn.candidates)
+            + ".",
+            "ambigu",
+        ), None
+    text = turn.last
+    raw = indeks.intent_text(text)
+    q = normal(raw)
+    ids = list(turn.products)
+    note = turn.note
+    if lintas_bulan(raw):
+        return _batas_bulan(indeks.s), None
+    if not periksa_waktu(raw, indeks.s):
+        return analisis(text, indeks, (), konteks_stok), None
+    if turn.topic == "guide":
+        return _jawab_panduan(q, indeks), None
+    if turn.topic in _STOCK_TOPICS and cocok(
+        r"seminggu|minggu depan|besok|minggu ini|pekan depan", q
+    ):
+        return info(
+            "Perkiraan bulanan belum cukup untuk menilai stok pada hari atau minggu tertentu. Diperlukan kebutuhan harian, stok dan tanggal kiriman.",
+            "periode",
+        ), None
+    if turn.topic == "balance":
+        return _saldo_sekarang(ids, q, konteks_stok[0]), None
+    if turn.topic == "alert" and ids and not cocok(_ALERT_WORDS + "|dashboard", q):
+        text = "Saran restok dashboard " + " dan ".join(ids)
+    stock = turn.topic in _STOCK_TOPICS
+
+    if not ids and not cocok(
+        "pupuk|pestisida|kategori|khusus|merek|kanal|shopee|tokopedia|tiktok|offline|kemarin|hari ini|sekarang|bulan ini|bulan depan|minggu ini",
+        q,
+    ):
+        if cocok(POPULAR, q):
+            if not cocok(
+                "aktual|tercatat|realisasi|prediksi|forecast|diprediksi|bulan lalu|terjual|penjualan",
+                q,
+            ) and not sebut_bulan(q, indeks.s["lalu"]):
+                return info(
+                    "Yang dimaksud paling laris berdasarkan jumlah penjualan aktual, omzet, atau prediksi? Sebutkan juga periodenya."
+                ), None
+            if cocok("omzet|omset|rupiah", q):
+                return info("Peringkat omzet memerlukan data dashboard."), None
+            predicted = cocok("prediksi|forecast|diprediksi", q)
+            which = "prediksi" if predicted else "aktual"
+            period = indeks.s["periode" if predicted else "lalu"]
+            other = indeks.s["lalu" if predicted else "periode"]
+            if sebut_bulan(q, other):
+                return info(
+                    f"Periode {which} yang tersedia adalah {bulan(period)}.", "periode"
+                ), None
+            n = batas_peringkat(q, 1)
+            return analisis_penjualan(f"{n} SKU dengan {which} tertinggi", indeks), None
+        if (
+            not stock
+            and cocok("turun|menurun|anjlok|naik|meningkat", q)
+            and cocok("barang|produk|apa aja|apa saja|mana|daftar|saja", q)
+            and not cocok(
+                "terbesar|tertinggi|persen|persentase|total|jumlah|berapa|minimal|maksimal",
+                q,
+            )
+        ):
+            if not cocok("prediksi|diprediksi|perkiraan|forecast", q):
+                return info(
+                    "Ingin membandingkan prediksi dengan penjualan aktual bulan sebelumnya atau melihat tren dua bulan aktual? Data tren memerlukan dua periode penjualan."
+                ), None
+            direction = "penurunan" if cocok("turun|menurun|anjlok", q) else "kenaikan"
+            return analisis_penjualan(
+                f"{batas_peringkat(q, 5)} produk dengan {direction} terbesar", indeks
+            ), None
+
+    if (
+        stock
+        and not ids
+        and not cocok(DEFINITION, q)
+        and cocok(
+            "ada barang|ada produk|mana yang|barang apa|produk apa|sku mana|prioritas|daftar|paling|apa aja|apa saja|duluan|dulu",
+            q,
+        )
+    ):
+        inv, mode, alerts, source = konteks_stok
+        if cocok("kategori|pupuk|khusus|merek|pestisida|herbisida|fungisida", q):
+            return info("Sebutkan SKU untuk membatasi kelompok produk."), None
+        if cocok("hari ini|minggu ini|bulan ini|kemarin|bulan depan", q):
+            return info(
+                "Data yang tersedia hanya untuk rencana awal "
+                + bulan(indeks.s["periode"])
+                + ". Sebutkan SKU dan periode yang sesuai.",
+                "periode",
+            ), None
+        if not any(row.get("jadwal") is not None for row in inv.values()):
+            if alerts and not cocok("habis|abis|risiko|prediksi", q):
+                return jelaskan_alert(
+                    "daftar alert dashboard", indeks, alerts, source
+                ), None
+            return info(
+                "Data stok awal dan jadwal kiriman belum lengkap. Untuk menilai risiko kehabisan dan prioritas kulak, diperlukan juga waktu pengiriman pemasok."
+            ), None
+        return jawab_stok(
+            f"{batas_peringkat(q, 5)} SKU prioritas restok", indeks, (), *konteks_stok
+        ), None
+
+    if stock:
+        if (
+            ids
+            and cocok("akhir bulan|ujung bulan", q)
+            and not cocok("bulan ini|bulan depan", q)
+        ):
+            note = f"Untuk menilai kecukupan hingga akhir {bulan(indeks.s['periode'])}, periksa stok awal dan tanggal kiriman. Target bulanan saja belum memastikan stok aman setiap hari."
+        if not cocok(POLA_STOK, q):
+            text = "stok " + text
+        if (
+            ids
+            and cocok("berarti|harus|sama dengan|mesti|perlu", q)
+            and cocok("beli|dibeli|pesan|kulak", q)
+            and re.search(r"\d", q)
+        ):
+            text = "Berapa restok " + " dan ".join(ids)
+            note = "Prediksi memperkirakan penjualan. Jumlah pembelian bergantung pada stok awal, cadangan dan kiriman yang sudah pasti."
+        result = jawab_stok(text, indeks, (), *konteks_stok)
+        return result, note
+    if (
+        ids
+        and cocok(WHY, q)
+        and not cocok(
+            "harga|omzet|laba|kanal|hari ini|kemarin|minggu ini|bulan depan|bulan ini",
+            q,
+        )
+    ):
+        result = analisis_penjualan("prediksi " + " dan ".join(ids), indeks)
+        note = "Selisih ini membandingkan perkiraan penjualan dengan penjualan tercatat. Penyebab perubahannya belum dapat dipastikan dari angka ini saja."
+        if len(ids) == 1 and result.get("baris"):
+            delta = result["baris"][0]["delta"]
+            if (delta <= 0 and cocok("naik|meningkat", q)) or (
+                delta >= 0 and cocok("turun|menurun", q)
+            ):
+                direction = (
+                    "lebih rendah"
+                    if delta < 0
+                    else "lebih tinggi"
+                    if delta > 0
+                    else "sama"
+                )
+                gap = angka(abs(delta)) + " unit " if delta else ""
+                note = f"Prediksi {ids[0]} {gap}{direction} dibanding penjualan yang tercatat bulan sebelumnya. Penyebabnya belum bisa dipastikan."
+        return result, note
+    if ids and cocok("maksudnya|artinya|apa arti|jelaskan|apa maksud", q):
+        note = "Prediksi adalah perkiraan penjualan selama bulan target. Aktual menunjukkan penjualan yang sudah tercatat pada bulan pembanding."
+    return analisis(text, indeks, (), konteks_stok), note
 
 
 # ---------------------------------------------------------------------------
@@ -1621,21 +2304,18 @@ class RAGDataStore:
         self._lock = threading.Lock()
         self._bundle: RAGBundle | None = None
         self._engine: Any = None
-        self._snapshot_fallback_cache: dict[str, Any] | None = None
+        self._reload_lock = threading.Lock()
 
     def _load_local_snapshot(self) -> dict[str, Any] | None:
-        if self._snapshot_fallback_cache is not None:
-            return self._snapshot_fallback_cache
         path = self.settings.rag_snapshot_path
         if not path.exists():
             logger.warning("File snapshot RAG tidak ditemukan di %s", path)
             return None
         try:
             raw = path.read_bytes()
-            self._snapshot_fallback_cache = baca_sumber(raw, path.name)
-            return self._snapshot_fallback_cache
+            return baca_sumber(raw, path.name)
         except Exception as exc:
-            logger.warning("Gagal memuat snapshot RAG lokal: %s", exc)
+            logger.warning("Gagal memuat snapshot RAG lokal (%s).", type(exc).__name__)
             return None
 
     def _get_engine(self):
@@ -1646,11 +2326,39 @@ class RAGDataStore:
             try:
                 self._engine = _build_sqlalchemy_engine(db_url)
             except Exception as exc:
-                logger.warning("Gagal membuat engine PostgreSQL untuk RAG: %s", exc)
+                logger.warning(
+                    "Konfigurasi koneksi PostgreSQL gagal (%s).", type(exc).__name__
+                )
                 self._engine = None
         return self._engine
 
-    def _load_from_postgres(self) -> tuple[
+    def ranking_units(self, start: date, end: date, limit: int):
+        """Rank the full transaction set before applying LIMIT."""
+        if not 1 <= limit <= 25 or not 0 <= (end - start).days <= 400:
+            return []
+        try:
+            engine = self._get_engine()
+            if engine is None:
+                return []
+            with engine.connect() as conn:
+                rows = conn.execute(
+                    text("""
+                    SELECT t.sku, p.nama, SUM(t.qty) AS qty
+                    FROM transaction_items t JOIN products p ON p.sku=t.sku
+                    WHERE t.tanggal BETWEEN :start AND :end
+                    GROUP BY t.sku, p.nama
+                    ORDER BY SUM(t.qty) DESC, t.sku ASC LIMIT :limit
+                """),
+                    {"start": start, "end": end, "limit": limit},
+                )
+                return [dict(row) for row in rows.mappings().all()]
+        except Exception as exc:
+            logger.warning("Peringkat unit tidak tersedia (%s).", type(exc).__name__)
+            return []
+
+    def _load_from_postgres(
+        self,
+    ) -> tuple[
         dict[str, Any] | None,
         dict[str, dict[str, Any]],
         dict[str, dict[str, Any]] | None,
@@ -1665,43 +2373,45 @@ class RAGDataStore:
 
         with engine.connect() as conn:
             # 1. Baca stok & lead_time live dari v_stok_saat_ini + reorder_settings
-            inv_rows = conn.execute(
-                text(
-                    """
+            inv_rows = (
+                conn.execute(
+                    text(
+                        """
                     SELECT
                         p.sku,
-                        COALESCE(s.stok, 0) AS stok,
-                        COALESCE(rs.lead_time_hari, 7) AS lead_time_hari
+                        s.stok, p.satuan_stok, rs.lead_time_hari
                     FROM products p
                     LEFT JOIN v_stok_saat_ini s ON s.sku = p.sku
                     LEFT JOIN reorder_settings rs ON rs.sku = p.sku
                     WHERE p.is_active = TRUE
+                      AND EXISTS (SELECT 1 FROM stock_movements m WHERE m.sku = p.sku)
                     """
+                    )
                 )
-            ).mappings().all()
+                .mappings()
+                .all()
+            )
 
             for idx, r in enumerate(inv_rows, 1):
                 sku = str(r["sku"]).strip().upper()
-                try:
-                    st = Decimal(str(r["stok"]))
-                    if not st.is_finite() or st < 0:
-                        st = Decimal(0)
-                except (InvalidOperation, ValueError):
-                    st = Decimal(0)
-                lt = int(r["lead_time_hari"]) if r["lead_time_hari"] is not None else None
+                st = optional_number(r["stok"])
+                if st is None:
+                    continue
                 inventori[sku] = {
                     "stok": st,
-                    "lead": lt,
-                    "jadwal": {},
-                    "jenis": "kosong",
+                    "unit": r["satuan_stok"],
+                    "lead": optional_number(r["lead_time_hari"], True),
+                    "jadwal": None,
+                    "jenis": "operasional",
                     "sumber": "PostgreSQL (v_stok_saat_ini)",
                     "baris": [idx],
                 }
 
             # 2. Baca alert restok operasional live dari v_rekomendasi_restok
-            alert_rows = conn.execute(
-                text(
-                    """
+            alert_rows = (
+                conn.execute(
+                    text(
+                        """
                     SELECT
                         sku,
                         nama,
@@ -1719,8 +2429,11 @@ class RAGDataStore:
                     FROM v_rekomendasi_restok
                     ORDER BY stok_saat_ini ASC, sku ASC
                     """
+                    )
                 )
-            ).mappings().all()
+                .mappings()
+                .all()
+            )
 
             alert_payload = [
                 {
@@ -1728,40 +2441,44 @@ class RAGDataStore:
                     "nama": r["nama"],
                     "satuanStok": r["satuan_stok"],
                     "satuanBeli": r["satuan_beli"],
-                    "isiPerPembelian": r["isi_per_pembelian"] or 1,
+                    "isiPerPembelian": r["isi_per_pembelian"],
                     "namaSupplier": r["nama_supplier"] or "",
-                    "leadTimeHari": r["lead_time_hari"] or 0,
-                    "stokSaatIni": r["stok_saat_ini"] or 0,
-                    "stokPengaman": r["stok_pengaman"] or 0,
-                    "titikPesanUlang": r["titik_pesan_ulang"] or 0,
-                    "prediksiKebutuhan30Hari": r["prediksi_kebutuhan_30_hari"] or 0,
-                    "selisihKebutuhanStok": r["selisih_kebutuhan_stok"] or 0,
-                    "saranJumlahBeli": r["saran_jumlah_beli"] or 0,
+                    "leadTimeHari": r["lead_time_hari"],
+                    "stokSaatIni": r["stok_saat_ini"],
+                    "stokPengaman": r["stok_pengaman"],
+                    "titikPesanUlang": r["titik_pesan_ulang"],
+                    "prediksiKebutuhan30Hari": r["prediksi_kebutuhan_30_hari"],
+                    "selisihKebutuhanStok": r["selisih_kebutuhan_stok"],
+                    "saranJumlahBeli": r["saran_jumlah_beli"],
                 }
                 for r in alert_rows
+                if str(r["sku"]).strip().upper() in inventori
             ]
-            alerts = _normalize_alert_list(alert_payload)
+            alerts = _normalize_alert_list(alert_payload, "v_rekomendasi_restok")
 
             # 3. Baca forecast bulanan aktif dari tabel forecasts + model_runs
             # Pilih bulan prediksi terdekat/pertama dari model_run aktif.
-            period_row = conn.execute(
-                text(
-                    """
+            period_row = (
+                conn.execute(
+                    text(
+                        """
                     SELECT
                         TO_CHAR(DATE_TRUNC('month', f.periode), 'YYYY-MM') AS target_month,
                         f.granularitas,
-                        mr.nama_model,
+                        mr.run_id, mr.nama_model,
                         mr.versi_model
                     FROM forecasts f
                     JOIN model_runs mr ON mr.run_id = f.run_id
-                    WHERE mr.aktif = TRUE
+                    WHERE mr.aktif = TRUE AND f.granularitas = 'bulanan'
                     ORDER BY
-                        CASE WHEN f.granularitas = 'bulanan' THEN 0 ELSE 1 END,
-                        DATE_TRUNC('month', f.periode) ASC
+                        DATE_TRUNC('month', f.periode) ASC, mr.run_id DESC
                     LIMIT 1
                     """
+                    )
                 )
-            ).mappings().first()
+                .mappings()
+                .first()
+            )
 
             if period_row and period_row["target_month"]:
                 periode = str(period_row["target_month"])
@@ -1773,9 +2490,10 @@ class RAGDataStore:
                 hari_target = calendar.monthrange(awal.year, awal.month)[1]
                 akhir = awal + timedelta(days=hari_target - 1)
 
-                fc_rows = conn.execute(
-                    text(
-                        """
+                fc_rows = (
+                    conn.execute(
+                        text(
+                            """
                         SELECT
                             f.sku,
                             p.nama,
@@ -1784,21 +2502,30 @@ class RAGDataStore:
                         JOIN model_runs mr ON mr.run_id = f.run_id
                         JOIN products p ON p.sku = f.sku
                         WHERE mr.aktif = TRUE
-                          AND f.granularitas = :gran
+                          AND f.run_id = :run_id AND f.granularitas = :gran
                           AND f.periode >= :awal
                           AND f.periode <= :akhir
                           AND p.is_active = TRUE
                         GROUP BY f.sku, p.nama
                         ORDER BY f.sku ASC
                         """
-                    ),
-                    {"gran": granularitas, "awal": awal, "akhir": akhir},
-                ).mappings().all()
+                        ),
+                        {
+                            "gran": granularitas,
+                            "awal": awal,
+                            "akhir": akhir,
+                            "run_id": period_row["run_id"],
+                        },
+                    )
+                    .mappings()
+                    .all()
+                )
 
                 # Aktual bulan sebelumnya + jumlah hari aktif penjualan untuk status riwayat
-                actual_rows = conn.execute(
-                    text(
-                        """
+                actual_rows = (
+                    conn.execute(
+                        text(
+                            """
                         SELECT
                             sku,
                             COALESCE(SUM(CASE WHEN tanggal >= :lalu_start AND tanggal <= :cutoff THEN qty ELSE 0 END), 0) AS prev_units,
@@ -1806,9 +2533,12 @@ class RAGDataStore:
                         FROM transaction_items
                         GROUP BY sku
                         """
-                    ),
-                    {"lalu_start": lalu_start, "cutoff": cutoff},
-                ).mappings().all()
+                        ),
+                        {"lalu_start": lalu_start, "cutoff": cutoff},
+                    )
+                    .mappings()
+                    .all()
+                )
                 actual_map = {
                     str(r["sku"]).strip().upper(): (
                         Decimal(str(r["prev_units"] or 0)),
@@ -1821,7 +2551,9 @@ class RAGDataStore:
                 for i, r in enumerate(fc_rows):
                     sku = str(r["sku"]).strip().upper()
                     nama_produk = str(r["nama"]).strip()
-                    p = max(Decimal(0), Decimal(str(r["predicted_units"] or 0)))
+                    p = optional_number(r["predicted_units"])
+                    if p is None or sku in katalog:
+                        raise ValueError("Forecast PostgreSQL tidak valid.")
                     a_raw, active_days = actual_map.get(sku, (Decimal(0), 0))
                     a = max(Decimal(0), a_raw)
                     if active_days == 0:
@@ -1838,11 +2570,11 @@ class RAGDataStore:
                         "delta": p - a,
                         "persen": (100 * (p - a) / a if a else None),
                         "status": hist_status,
-                        "sumber": f"PostgreSQL forecasts[{i}]",
+                        "sumber": f"PostgreSQL forecasts (run {period_row['run_id']}, SKU {sku}, {periode}) + transaction_items ({lalu})",
                     }
 
                 if katalog:
-                    model_tag = f"{period_row['nama_model']} {period_row['versi_model']}".strip()
+                    model_tag = f"{period_row['nama_model']} {period_row['versi_model'] or ''}".strip()
                     snapshot = {
                         "katalog": katalog,
                         "periode": periode,
@@ -1855,6 +2587,11 @@ class RAGDataStore:
         return snapshot, inventori, alerts
 
     def get_bundle(self, force_refresh: bool = False) -> RAGBundle | None:
+        # Serialize rebuilds so that an older database read cannot undo a refresh.
+        with self._reload_lock:
+            return self._cached_or_reload(force_refresh)
+
+    def _cached_or_reload(self, force_refresh: bool) -> RAGBundle | None:
         now = time.monotonic()
         with self._lock:
             if (
@@ -1881,23 +2618,19 @@ class RAGDataStore:
             elif pg_inv or pg_alerts is not None:
                 source_mode = "hybrid-snapshot-dan-postgresql"
         except Exception as exc:
-            logger.warning("Gagal memuat data RAG live dari PostgreSQL (memakai fallback): %s", exc)
+            logger.warning("Sumber database tidak tersedia (%s).", type(exc).__name__)
 
         if snapshot is None:
             snapshot = self._load_local_snapshot()
 
         if snapshot is None:
+            with self._lock:
+                self._bundle = None
             return None
 
         # Filter inventori hanya untuk SKU yang ada di katalog aktif
-        inv_filtered = {
-            k: v for k, v in inventori.items() if k in snapshot["katalog"]
-        }
-        label_stok = (
-            "Inventori live PostgreSQL"
-            if inv_filtered
-            else "Tanpa inventori"
-        )
+        inv_filtered = {k: v for k, v in inventori.items() if k in snapshot["katalog"]}
+        label_stok = "Inventori live PostgreSQL" if inv_filtered else "Tanpa inventori"
         nama_alert = "PostgreSQL (v_rekomendasi_restok)" if alerts is not None else ""
 
         indeks = Pencarian(snapshot)
@@ -1917,9 +2650,7 @@ class RAGDataStore:
 
     def build_request_stock_context(
         self, bundle: RAGBundle, express_context: dict[str, Any] | None
-    ) -> tuple[
-        dict[str, dict[str, Any]], str, dict[str, dict[str, Any]] | None, str
-    ]:
+    ) -> tuple[dict[str, dict[str, Any]], str, dict[str, dict[str, Any]] | None, str]:
         """
         Menggabungkan stok & alert dari PostgreSQL dengan `context` kiriman
         Backend Express (`aiService.js`) agar tetap akurat walau DB offline.
@@ -1929,54 +2660,41 @@ class RAGDataStore:
         alerts = dict(bundle.alerts) if bundle.alerts is not None else None
         nama_alert = bundle.nama_alert
 
-        if not express_context:
+        # A missing movement is not a recorded zero. The compact Express summary
+        # cannot restore that distinction when the full PostgreSQL read succeeded.
+        if not express_context or bundle.alerts is not None:
             return inventori, label_stok, alerts, nama_alert
 
-        restok_list = express_context.get("rekomendasiRestok") or []
-        kritis_list = express_context.get("stokKritis") or []
-
-        # Jika alert dari PG belum ada, gunakan rekomendasiRestok dari Express
+        restok_list = _records(express_context.get("rekomendasiRestok"))
+        kritis_list = _records(express_context.get("stokKritis"))
         if alerts is None and restok_list:
-            alerts = _normalize_alert_list(restok_list)
-            nama_alert = "Dashboard Express (rekomendasiRestok)"
-
-        # Lengkapi inventori untuk SKU yang ada di context Express bila belum ada di PG
-        if not inventori and (restok_list or kritis_list):
-            for idx, item in enumerate(restok_list, 1):
-                sku = str(item.get("sku", "")).strip().upper()
-                if sku in bundle.snapshot["katalog"] and sku not in inventori:
-                    try:
-                        st = max(Decimal(0), Decimal(str(item.get("stokSaatIni", 0))))
-                    except (InvalidOperation, ValueError):
-                        st = Decimal(0)
-                    lt_raw = item.get("leadTimeHari")
-                    lt = int(lt_raw) if lt_raw is not None else None
-                    inventori[sku] = {
-                        "stok": st,
-                        "lead": lt,
-                        "jadwal": {},
-                        "jenis": "kosong",
-                        "sumber": "Dashboard Express (rekomendasiRestok)",
-                        "baris": [idx],
-                    }
-            for idx, item in enumerate(kritis_list, 1):
-                sku = str(item.get("sku", "")).strip().upper()
-                if sku in bundle.snapshot["katalog"] and sku not in inventori:
-                    try:
-                        st = max(Decimal(0), Decimal(str(item.get("stokSaatIni", 0))))
-                    except (InvalidOperation, ValueError):
-                        st = Decimal(0)
-                    inventori[sku] = {
-                        "stok": st,
-                        "lead": 7,
-                        "jadwal": {},
-                        "jenis": "kosong",
-                        "sumber": "Dashboard Express (stokKritis)",
-                        "baris": [idx],
-                    }
-            if inventori:
-                label_stok = "Inventori dari konteks Dashboard Express"
-
+            alerts = _normalize_alert_list(restok_list, "$.context.rekomendasiRestok")
+            nama_alert = "Dashboard Express"
+        # Unlike the CSV import, this view provides neither an opening date nor an ETA schedule.
+        for key, rows in (
+            ("rekomendasiRestok", restok_list),
+            ("stokKritis", kritis_list),
+        ):
+            for i, row in enumerate(rows):
+                sku = str(row.get("sku") or "").strip().upper()
+                st = optional_number(row.get("stokSaatIni"))
+                if (
+                    st is None
+                    or sku not in bundle.snapshot["katalog"]
+                    or sku in inventori
+                ):
+                    continue
+                inventori[sku] = dict(
+                    stok=st,
+                    unit=str(row.get("satuanStok") or ""),
+                    lead=optional_number(row.get("leadTimeHari"), True),
+                    jadwal=None,
+                    jenis="operasional",
+                    sumber=f"$.context.{key}[{i}]",
+                    baris=[i + 1],
+                )
+        if inventori:
+            label_stok = "Stok operasional terpisah dari stok awal"
         return inventori, label_stok, alerts, nama_alert
 
     def get_status(self) -> dict[str, Any]:

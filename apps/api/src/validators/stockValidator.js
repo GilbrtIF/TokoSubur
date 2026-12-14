@@ -1,14 +1,18 @@
-
 const { InvariantError } = require('../exceptions');
+
+const {
+  ensureSingleString,
+  validateSkuParam,
+  parseDateString,
+  parseOptionalText,
+} = require('./helpers/stockValidationHelpers');
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const DEFAULT_OFFSET = 0;
 const MAX_SEARCH_LENGTH = 100;
-const MAX_SKU_LENGTH = 30;
 const MAX_NOTE_LENGTH = 200;
 const MAX_REF_LENGTH = 80;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const ALLOWED_STATUS_FILTERS = [
   'all',
@@ -41,17 +45,7 @@ const MOVEMENT_TYPE_ALIASES = {
   assemble: 'ASSEMBLE',
 };
 
-const ensureSingleString = (value, fieldName) => {
-  if (Array.isArray(value)) {
-    throw new InvariantError(
-      `${fieldName} harus berupa teks tunggal, tidak boleh berulang atau array`
-    );
-  }
 
-  if (typeof value !== 'string') {
-    throw new InvariantError(`${fieldName} harus berupa teks`);
-  }
-};
 
 const parseIsSellable = (raw) => {
   if (raw === undefined) {
@@ -177,64 +171,6 @@ const parseSearch = (raw) => {
   return trimmed;
 };
 
-const validateSkuParam = (rawSku, fieldName = 'sku') => {
-  ensureSingleString(rawSku, fieldName);
-
-  const trimmed = rawSku.trim();
-
-  if (trimmed === '' || trimmed.length > MAX_SKU_LENGTH) {
-    throw new InvariantError(
-      `${fieldName} wajib diisi dan maksimal ${MAX_SKU_LENGTH} karakter`
-    );
-  }
-
-  return trimmed;
-};
-
-const parseDateString = (raw, fieldName = 'tanggal') => {
-  if (raw === undefined || raw === null || raw === '') {
-    return new Date().toISOString().slice(0, 10);
-  }
-
-  ensureSingleString(raw, fieldName);
-
-  const trimmed = raw.trim();
-
-  if (!DATE_PATTERN.test(trimmed)) {
-    throw new InvariantError(`${fieldName} harus berformat YYYY-MM-DD`);
-  }
-
-  const parsedDate = new Date(`${trimmed}T00:00:00Z`);
-
-  if (
-    Number.isNaN(parsedDate.getTime()) ||
-    parsedDate.toISOString().slice(0, 10) !== trimmed
-  ) {
-    throw new InvariantError(`${fieldName} tidak valid`);
-  }
-
-  return trimmed;
-};
-
-const parseOptionalText = (raw, fieldName, maxLength) => {
-  if (raw === undefined || raw === null) {
-    return null;
-  }
-
-  ensureSingleString(raw, fieldName);
-
-  const trimmed = raw.trim();
-
-  if (trimmed === '') {
-    return null;
-  }
-
-  if (trimmed.length > maxLength) {
-    throw new InvariantError(`${fieldName} maksimal ${maxLength} karakter`);
-  }
-
-  return trimmed;
-};
 
 // ============================================================
 // STOCK QUERY VALIDATION
@@ -565,21 +501,6 @@ const validateOpnamePayload = (body = {}) => {
   };
 };
 
-// ============================================================
-// STOCK IMPORT VALIDATION
-// ============================================================
-
-const IMPORT_MOVEMENT_ALIASES = {
-  restok: 'RESTOCK_IN',
-  restock_in: 'RESTOCK_IN',
-  retur: 'RETURN_IN',
-  return_in: 'RETURN_IN',
-  rusak: 'DAMAGED_OUT',
-  damaged_out: 'DAMAGED_OUT',
-  penyesuaian: 'ADJUSTMENT',
-  adjustment: 'ADJUSTMENT',
-};
-
 /**
  * Memvalidasi payload commit dari browser.
  *
@@ -617,176 +538,6 @@ const validateStockImportCommitPayload = (body = {}) => {
   };
 };
 
-/**
- * Memvalidasi data preview yang diambil dari PostgreSQL.
- *
- * Fungsi ini bukan untuk memvalidasi request browser.
- * Data sumbernya adalah preview_data JSONB yang tersimpan
- * melalui stockRepository.saveStockImportPreview().
- */
-const validateStockImportPreviewData = (body = {}) => {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new InvariantError('Data preview import harus berupa objek JSON');
-  }
-
-  const fileName = parseOptionalText(body.fileName, 'fileName', 200);
-
-  if (!fileName) {
-    throw new InvariantError('fileName wajib diisi');
-  }
-
-  const validRows = Array.isArray(body.validRows)
-    ? body.validRows
-    : [];
-
-  const rejectedRows = Array.isArray(body.rejectedRows)
-    ? body.rejectedRows
-    : [];
-
-  // Preview terbaru menyimpan duplicateCount di dalam summary.
-  // Fallback ke duplicateCount langsung untuk kompatibilitas data lama.
-  let rawDuplicateCount = 0;
-
-  if (
-    body.duplicateCount !== undefined &&
-    body.duplicateCount !== null
-  ) {
-    rawDuplicateCount = body.duplicateCount;
-  } else if (
-    body.summary &&
-    body.summary.duplicateCount !== undefined
-  ) {
-    rawDuplicateCount = body.summary.duplicateCount;
-  }
-
-  const duplicateCount = Number(rawDuplicateCount);
-
-  if (!Number.isInteger(duplicateCount) || duplicateCount < 0) {
-    throw new InvariantError('duplicateCount harus bilangan bulat minimal 0');
-  }
-
-  if (
-    validRows.length === 0 &&
-    rejectedRows.length === 0 &&
-    duplicateCount === 0
-  ) {
-    throw new InvariantError('Tidak ada baris data import untuk diproses');
-  }
-
-  const sanitizedValidRows = validRows.map((raw, index) => {
-    const label = `validRows[${index}]`;
-
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      throw new InvariantError(`${label} harus berupa objek`);
-    }
-
-    if (
-      raw.tanggal === undefined ||
-      raw.tanggal === null ||
-      raw.tanggal === ''
-    ) {
-      throw new InvariantError(`${label}.tanggal wajib diisi`);
-    }
-
-    const tanggal = parseDateString(raw.tanggal, `${label}.tanggal`);
-    const sku = validateSkuParam(raw.sku, `${label}.sku`);
-
-    if (typeof raw.jenis !== 'string' || raw.jenis.trim() === '') {
-      throw new InvariantError(`${label}.jenis wajib diisi`);
-    }
-
-    const normalizedJenis =
-      IMPORT_MOVEMENT_ALIASES[raw.jenis.trim().toLowerCase()];
-
-    if (!normalizedJenis) {
-      throw new InvariantError(
-        `${label}.jenis tidak valid untuk import stok`
-      );
-    }
-
-    const qty = Number(raw.qty);
-
-    if (!Number.isFinite(qty) || qty === 0) {
-      throw new InvariantError(`${label}.qty tidak valid`);
-    }
-
-    if (normalizedJenis === 'DAMAGED_OUT' && qty > 0) {
-      throw new InvariantError(
-        `${label}.qty untuk DAMAGED_OUT harus bernilai negatif`
-      );
-    }
-
-    if (
-      (normalizedJenis === 'RESTOCK_IN' ||
-        normalizedJenis === 'RETURN_IN') &&
-      qty <= 0
-    ) {
-      throw new InvariantError(
-        `${label}.qty untuk ${normalizedJenis} harus lebih dari 0`
-      );
-    }
-
-    const catatan = parseOptionalText(
-      raw.catatan,
-      `${label}.catatan`,
-      MAX_NOTE_LENGTH
-    );
-
-    const rowNumber =
-      raw.rowNumber !== undefined && raw.rowNumber !== null
-        ? Number(raw.rowNumber)
-        : index + 2;
-
-    return {
-      rowNumber:
-        Number.isInteger(rowNumber) && rowNumber > 0
-          ? rowNumber
-          : index + 2,
-      tanggal,
-      sku,
-      jenis: normalizedJenis,
-      qty,
-      catatan,
-    };
-  });
-
-  const sanitizedRejectedRows = rejectedRows.map((raw, index) => {
-    const label = `rejectedRows[${index}]`;
-
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      throw new InvariantError(`${label} harus berupa objek`);
-    }
-
-    const rowNumber =
-      raw.rowNumber !== undefined && raw.rowNumber !== null
-        ? Number(raw.rowNumber)
-        : index + 2;
-
-    const rawText =
-      parseOptionalText(raw.rawText, `${label}.rawText`, 500) || '-';
-
-    const reason =
-      parseOptionalText(raw.reason, `${label}.reason`, 300) ||
-      'Baris tidak valid';
-
-    return {
-      rowNumber:
-        Number.isInteger(rowNumber) && rowNumber > 0
-          ? rowNumber
-          : index + 2,
-      rawText,
-      reason,
-    };
-  });
-
-  return {
-    fileName,
-    duplicateCount,
-    validRows: sanitizedValidRows,
-    rejectedRows: sanitizedRejectedRows,
-  };
-};
-
 // ============================================================
 // MODULE EXPORTS
 // ============================================================
@@ -800,5 +551,4 @@ module.exports = {
   validateOpnameHistoryQuery,
   validateOpnamePayload,
   validateStockImportCommitPayload,
-  validateStockImportPreviewData,
 };
