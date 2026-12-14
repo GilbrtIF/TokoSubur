@@ -202,3 +202,42 @@ def test_endpoint_mengembalikan_rencana_mutasi(tmp_path: Path, monkeypatch):
     assert body["transferSummary"]["pemecahan"]["valid"] == 1
     assert body["transferSummary"]["rakitPaket"]["movements"] == 3
     assert body["splitRows"][0]["movements"][0] == {"tanggal": "2026-10-06", "sku": "UREA50KG", "jenis": "SPLIT_OUT", "qty": -50}
+
+
+def test_tanggal_nomor_seri_excel_terbaca_di_semua_sheet():
+    isi = buat_template(
+        masuk_keluar=[[46327, "AGB", "RESTOK", 5, 8900, "SUP-03", None]],
+        pemecahan=[[46328, "Pupuk Urea Petro", 50, "UREA", 100, None]],
+        rakit=[["46333", "PAKETAG", 2, None]],
+    )
+    masuk_keluar = run_stock_import_pipeline(isi, "stok.xlsx")
+    assert masuk_keluar["rows"][0]["values"]["tanggal"] == "2026-11-01"
+    assert masuk_keluar["rows"][0]["errors"] == []
+    hasil = run_stock_transfer_pipeline(read_transfer_sheets(isi, "stok.xlsx"), "stok.xlsx", referensi())
+    assert hasil["splitRows"][0]["values"]["tanggal"] == "2026-11-02"
+    assert hasil["assemblyRows"][0]["values"]["tanggal"] == "2026-11-07"
+
+
+@pytest.mark.parametrize(
+    ("qty", "angka"),
+    [("20 pcs", 20), ("50.0 kg", 50), ("2 bks", 2), ("1 karung", 1), ("1,5 kg", 1.5), (30, 30)],
+)
+def test_qty_masuk_keluar_dengan_satuan(qty, angka):
+    isi = buat_template(masuk_keluar=[["2026-11-01", "AGB", "RESTOK", qty, 8900, "SUP-03", None]])
+    baris = run_stock_import_pipeline(isi, "stok.xlsx")["rows"][0]
+    assert baris["errors"] == []
+    assert baris["values"]["qty"] == angka
+    assert baris["rawValues"]["qty"] == qty
+
+
+def test_satuan_qty_dicatat_di_log_perubahan():
+    isi = buat_template(masuk_keluar=[["2026-11-01", "AGB", "RESTOK", "20 pcs", 8900, "SUP-03", None]])
+    hasil = run_stock_import_pipeline(isi, "stok.xlsx")
+    perubahan = [log for log in hasil["changeLog"] if log["kolom"] == "qty"]
+    assert perubahan and perubahan[0]["nilai_lama"] == "20 pcs"
+
+
+def test_angka_biasa_tidak_dianggap_tanggal():
+    isi = buat_template(masuk_keluar=[[2026, "AGB", "RESTOK", 5, 8900, "SUP-03", None]])
+    baris = run_stock_import_pipeline(isi, "stok.xlsx")["rows"][0]
+    assert baris["errors"][0]["code"] == "INVALID_DATE"

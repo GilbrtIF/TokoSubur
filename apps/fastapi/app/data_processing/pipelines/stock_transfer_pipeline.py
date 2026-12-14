@@ -25,7 +25,13 @@ from typing import Any
 
 import pandas as pd
 
-from app.data_processing.parsing import is_empty, normalize_text, parse_date, parse_quantity
+from app.data_processing.parsing import (
+    is_empty,
+    normalize_text,
+    parse_date,
+    parse_excel_serial_date,
+    parse_quantity,
+)
 from app.data_processing.services.sku_mapping import adjacent_transposition, similarity_score
 
 SPLIT_SHEET = "Pemecahan"
@@ -121,6 +127,9 @@ def _normalize_date(value: Any) -> str | None:
             return datetime.strptime(value.strip(), "%Y-%m-%d").strftime("%Y-%m-%d")
         except ValueError:
             return None
+    serial = parse_excel_serial_date(value)
+    if not pd.isna(serial):
+        return serial.strftime("%Y-%m-%d")
     parsed = parse_date(value)
     if parsed is None or pd.isna(parsed):
         return None
