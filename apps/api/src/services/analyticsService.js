@@ -1,5 +1,6 @@
 const analyticsRepository = require('../repositories/analyticsRepository');
 const stockRepository = require('../repositories/stockRepository');
+const mlServiceClient = require('../integrations/mlServiceClient');
 const { InvariantError } = require('../exceptions');
 const { round2, toNumber } = require('../utils/format');
 const { buildCsv, buildXlsx } = require('../utils/exportBuilder');
@@ -169,6 +170,15 @@ const getDashboardSummary = async ({ from, to, kanal }) => {
         transaksi: row.transaksi,
       })),
       penjualanPerKanal: mapChannelShare(channels),
+      kondisiStok: [
+        { status: 'aman', jumlah: Number(stockSummary.kondisi_aman ?? 0) },
+        { status: 'waspada', jumlah: Number(stockSummary.kondisi_waspada ?? 0) },
+        { status: 'kritis', jumlah: Number(stockSummary.kondisi_kritis ?? 0) },
+        {
+          status: 'perlu_dicek',
+          jumlah: Number(stockSummary.kondisi_perlu_dicek ?? 0),
+        },
+      ],
     },
     lists: {
       produkTerlaris: topProducts.map(mapTopProduct),
@@ -402,9 +412,69 @@ const getMarketplaceMetrics = async (filter) => {
   };
 };
 
+const getChannelProfitAnalytics = async ({ from, to }) => {
+  const mulai = from.slice(0, 7);
+  const akhir = to.slice(0, 7);
+  const payload = await mlServiceClient.getSalesChannels({ mulai, akhir });
+  const rows = Array.isArray(payload?.kanal) ? payload.kanal : [];
+
+  return {
+    periode: { from, to, mulai, akhir },
+    catatan: payload?.catatan_laba || null,
+    items: rows.map((row) => ({
+      kanal: row.kanal,
+      omzet: toNumber(row.omzet),
+      unit: Number(row.unit || 0),
+      porsiOmzetPersen:
+        row.porsi_omzet_persen === null || row.porsi_omzet_persen === undefined
+          ? null
+          : round2(Number(row.porsi_omzet_persen)),
+      porsiUnitPersen:
+        row.porsi_unit_persen === null || row.porsi_unit_persen === undefined
+          ? null
+          : round2(Number(row.porsi_unit_persen)),
+      labaBersih: toNumber(row.laba_bersih),
+      marginBersihPersen:
+        row.margin_bersih_persen === null ||
+        row.margin_bersih_persen === undefined
+          ? 0
+          : round2(Number(row.margin_bersih_persen)),
+    })),
+  };
+};
+
+const getCategoryProfitAnalytics = async ({ from, to }) => {
+  const mulai = from.slice(0, 7);
+  const akhir = to.slice(0, 7);
+  const payload = await mlServiceClient.getSalesCategories({ mulai, akhir });
+  const rows = Array.isArray(payload?.kategori) ? payload.kategori : [];
+
+  return {
+    periode: { from, to, mulai, akhir },
+    catatan: payload?.catatan_laba || null,
+    items: rows.map((row) => ({
+      kategori: row.kategori,
+      omzet: toNumber(row.omzet),
+      unit: Number(row.unit || 0),
+      porsiOmzetPersen:
+        row.porsi_omzet_persen === null || row.porsi_omzet_persen === undefined
+          ? null
+          : round2(Number(row.porsi_omzet_persen)),
+      labaBersih: toNumber(row.laba_bersih),
+      marginBersihPersen:
+        row.margin_bersih_persen === null ||
+        row.margin_bersih_persen === undefined
+          ? 0
+          : round2(Number(row.margin_bersih_persen)),
+    })),
+  };
+};
+
 module.exports = {
   getDashboardSummary,
   getSalesAnalytics,
+  getChannelProfitAnalytics,
+  getCategoryProfitAnalytics,
   getTopProducts,
   exportSales,
   getMarketplaceMetrics,

@@ -107,6 +107,34 @@ const syncForecasts = (authOrPayload, options = {}) => {
   });
 };
 
+const buildSalesPeriodQuery = ({ mulai, akhir } = {}) => {
+  const params = new URLSearchParams();
+  if (mulai) params.set('mulai', mulai);
+  if (akhir) params.set('akhir', akhir);
+  const queryString = params.toString();
+  return queryString ? `?${queryString}` : '';
+};
+
+const getSalesChannels = ({ mulai, akhir } = {}) =>
+  request(
+    'GET',
+    `/sales/kanal${buildSalesPeriodQuery({ mulai, akhir })}`,
+    undefined,
+    {
+      headers: serviceApiKey ? { 'X-Service-Key': serviceApiKey } : {},
+    }
+  );
+
+const getSalesCategories = ({ mulai, akhir } = {}) =>
+  request(
+    'GET',
+    `/sales/kategori${buildSalesPeriodQuery({ mulai, akhir })}`,
+    undefined,
+    {
+      headers: serviceApiKey ? { 'X-Service-Key': serviceApiKey } : {},
+    }
+  );
+
 const health = async () => {
   if (!isConfigured()) {
     return { configured: false, available: false, aiConfigured: false };
@@ -132,5 +160,7 @@ module.exports = {
   isConfigured,
   chat,
   syncForecasts,
+  getSalesChannels,
+  getSalesCategories,
   health,
 };

@@ -169,6 +169,18 @@ const getStockSummary = async () => {
     SELECT
       COUNT(*)::int AS total_sku_aktif,
       COUNT(*) FILTER (WHERE status = 'kritis')::int AS total_sku_kritis,
+      COUNT(*) FILTER (
+        WHERE is_bundle = FALSE AND sku <> 'EXTRAPCKG' AND stok_sistem >= 0 AND status = 'aman'
+      )::int AS kondisi_aman,
+      COUNT(*) FILTER (
+        WHERE is_bundle = FALSE AND sku <> 'EXTRAPCKG' AND stok_sistem >= 0 AND status = 'waspada'
+      )::int AS kondisi_waspada,
+      COUNT(*) FILTER (
+        WHERE is_bundle = FALSE AND sku <> 'EXTRAPCKG' AND stok_sistem >= 0 AND status = 'kritis'
+      )::int AS kondisi_kritis,
+      COUNT(*) FILTER (
+        WHERE is_bundle = FALSE AND sku <> 'EXTRAPCKG' AND stok_sistem < 0
+      )::int AS kondisi_perlu_dicek,
       (SELECT COUNT(*)::int FROM v_rekomendasi_restok) AS prediksi_restock,
       COUNT(*) FILTER (WHERE selisih IS NOT NULL AND selisih <> 0)::int AS total_selisih_opname,
       GREATEST(

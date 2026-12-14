@@ -181,13 +181,13 @@ def _hitung_laba(
 ) -> pd.DataFrame:
     info = products.set_index("sku")
 
-    semua_bulan = pd.period_range(
-        riwayat_harga["bulan"].min().to_period("M"), bulan_akhir, freq="M"
-    )
+    awal_harga = min(riwayat_harga["bulan"].min().to_period("M"), items["bulan"].min())
+    akhir_harga = max(riwayat_harga["bulan"].max().to_period("M"), bulan_akhir)
+    semua_bulan = pd.period_range(awal_harga, akhir_harga, freq="M")
     beli = riwayat_harga[riwayat_harga["jenis_harga"] == "beli"].copy()
     beli["bulan"] = beli["bulan"].dt.to_period("M")
     harga_beli = beli.pivot_table(index="bulan", columns="sku", values="harga")
-    harga_beli = harga_beli.reindex(semua_bulan).ffill()
+    harga_beli = harga_beli.reindex(semua_bulan).ffill().bfill()
 
     def harga_beli_bulan(sku: str, bulan: pd.Period):
         if sku in harga_beli.columns:

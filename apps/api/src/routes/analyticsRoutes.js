@@ -16,6 +16,16 @@ router.get(
   analyticsController.getSalesAnalytics
 );
 router.get(
+  '/analytics/profit/channels',
+  authGuard,
+  analyticsController.getChannelProfitAnalytics
+);
+router.get(
+  '/analytics/profit/categories',
+  authGuard,
+  analyticsController.getCategoryProfitAnalytics
+);
+router.get(
   '/analytics/top-products',
   authGuard,
   analyticsController.getTopProducts

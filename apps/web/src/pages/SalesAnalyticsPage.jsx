@@ -5,6 +5,7 @@ import AnalyticsHeader from '../components/analytics/AnalyticsHeader';
 import SalesTrendCard from '../components/analytics/SalesTrendCard';
 import ChannelShareCard from '../components/analytics/ChannelShareCard';
 import ShareDonutCard from '../components/analytics/ShareDonutCard';
+import ProfitBarsCard from '../components/analytics/ProfitBarsCard';
 import ProductRankingCard from '../components/analytics/ProductRankingCard';
 import MarketplacePerformanceCard from '../components/analytics/MarketplacePerformanceCard';
 import LowConversionCard from '../components/analytics/LowConversionCard';
@@ -61,11 +62,31 @@ function SalesAnalyticsPage() {
     {data.trend.points.length === 0 ? <div className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-gray-500">Belum ada penjualan pada rentang ini.</div> : <SalesTrendCard key={`${range.from}-${range.to}`} trend={data.trend} channels={data.channels} />}
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <ChannelShareCard channels={data.channels} />
-      <UnavailableCard title="Keuntungan Bersih per Kanal" />
+      {data.channelProfits ? (
+        <ProfitBarsCard
+          testId="channel-profit-card"
+          title="Keuntungan Bersih per Kanal"
+          subtitle="Persentase margin keuntungan dan laba bersih di tiap kanal. Persentase tertinggi menandakan kanal paling menguntungkan."
+          items={data.channelProfits.items}
+          note={data.channelProfits.note}
+        />
+      ) : (
+        <UnavailableCard title="Keuntungan Bersih per Kanal" />
+      )}
     </div>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <ShareDonutCard title="Proporsi Omzet per Kategori" subtitle="Total omzet tiap kategori pada rentang terpilih." items={categoryShare} pctDigits={1} centerValue={formatRupiahJuta(totalCategory)} centerCaption="Total Omzet" />
-      <UnavailableCard title="Keuntungan Bersih per Kategori" />
+      {data.categoryProfits ? (
+        <ProfitBarsCard
+          testId="category-profit-card"
+          title="Keuntungan Bersih per Kategori"
+          subtitle="Persentase margin keuntungan dan laba bersih setelah dikurangi modal barang serta biaya platform."
+          items={data.categoryProfits.items}
+          note={data.categoryProfits.note}
+        />
+      ) : (
+        <UnavailableCard title="Keuntungan Bersih per Kategori" />
+      )}
     </div>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <MarketplacePerformanceCard marketplace={data.marketplace} />

@@ -31,6 +31,28 @@ const getSalesAnalytics = async (req, res, next) => {
   }
 };
 
+const getChannelProfitAnalytics = async (req, res, next) => {
+  try {
+    const data = await analyticsService.getChannelProfitAnalytics(
+      validateMarketplaceAnalyticsQuery(req.query)
+    );
+    return res.status(200).json({ status: 'success', data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getCategoryProfitAnalytics = async (req, res, next) => {
+  try {
+    const data = await analyticsService.getCategoryProfitAnalytics(
+      validateMarketplaceAnalyticsQuery(req.query)
+    );
+    return res.status(200).json({ status: 'success', data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const getTopProducts = async (req, res, next) => {
   try {
     const data = await analyticsService.getTopProducts(
@@ -100,6 +122,8 @@ const commitMarketplaceImport = async (req, res, next) => {
 module.exports = {
   getDashboardSummary,
   getSalesAnalytics,
+  getChannelProfitAnalytics,
+  getCategoryProfitAnalytics,
   getTopProducts,
   exportSales,
   getMarketplaceMetrics,

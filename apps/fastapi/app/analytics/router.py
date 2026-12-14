@@ -92,16 +92,6 @@ def baca_periode(mulai: str | None, akhir: str | None):
             status_code=400,
             detail="Bulan mulai tidak boleh setelah bulan akhir.",
         )
-    if bulan_mulai < d.BULAN_AWAL or bulan_akhir > d.BULAN_AKHIR:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Periode harus di antara {d.BULAN_AWAL} dan {d.BULAN_AKHIR}.",
-        )
-    if (bulan_akhir - bulan_mulai).n + 1 < MINIMAL_BULAN:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Periode minimal {MINIMAL_BULAN} bulan.",
-        )
     return bulan_mulai, bulan_akhir
 
 
