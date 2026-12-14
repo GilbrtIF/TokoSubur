@@ -351,7 +351,8 @@ test('pembelian dalam karung tetap dikonversi menggunakan isi per pembelian', as
     createRow(2, { tanggal: '2026-12-01', sku: 'INDUK', jenis: 'RESTOK', qty: 1, catatan: '' }),
   ] });
   mockPreviewDependencies(t, processed, { products: [{ ...parentProduct,
-    isi_per_pembelian: 50, nama: 'Induk', satuan_stok: 'kg' }] });
+    isi_per_pembelian: 50, nama: 'Induk', satuan_stok: 'kg',
+    satuan_beli: 'karung' }] });
   const file = createStockWorkbook({ masukKeluar: [
     ['2026-12-01', 'INDUK', 'RESTOK', '1 karung', 100000, 'Pemasok', ''],
   ] });
@@ -1188,4 +1189,160 @@ test('mendeteksi duplikat dalam file dan database', async (t) => {
   );
 
   assertPreviewSaved(result, mocks.saveMock);
+});
+
+
+// ============================================================
+// PR #17 - Quantity dengan satuan dan konversi SKU.
+// ============================================================
+
+const pr17PreviewStockQuantityCase = async (
+  t,
+  { product, qtyCell, qty, rawQty = qty }
+) => {
+  const values = {
+    tanggal: '2026-12-01',
+    sku: product.sku,
+    jenis: 'RESTOK',
+    qty,
+    catatan: '',
+  };
+
+  const processed = createTransferProcessed({
+    rows: [
+      createRow(2, values, {
+        rawValues: { ...values, qty: rawQty },
+      }),
+    ],
+  });
+
+  mockPreviewDependencies(t, processed, {
+    products: [product],
+  });
+
+  const file = createStockWorkbook({
+    masukKeluar: [[
+      '2026-12-01',
+      product.sku,
+      'RESTOK',
+      qtyCell,
+      10000,
+      'Pemasok',
+      '',
+    ]],
+  });
+
+  return stockService.previewStockImport(file, TEST_USER);
+};
+
+test('PR17: satu karung pada SKU turunan dikonversi menggunakan faktor ke induk', async (t) => {
+  const product = {
+    sku: 'DLMT',
+    nama: 'Kapur Dolomite',
+    is_active: true,
+    is_induk_pemecahan: false,
+    sku_induk: 'DLMT50KG',
+    faktor_ke_induk: 0.5,
+    satuan_stok: 'unit',
+    satuan_beli: 'karung',
+    isi_per_pembelian: 50,
+  };
+
+  const result = await pr17PreviewStockQuantityCase(t, {
+    product,
+    qtyCell: '1 karung',
+    qty: 1,
+    rawQty: 1,
+  });
+
+  assert.equal(result.summary.readyCount, 1);
+  assert.equal(result.validRows[0].qty, 100);
+  assert.equal(result.validRows[0].satuanStok, 'unit');
+});
+
+test('PR17: pcs diterima untuk produk dengan satuan stok unit', async (t) => {
+  const product = {
+    ...activeProduct,
+    sku: 'AGB',
+    nama: 'Pupuk Amazing Grow',
+    satuan_stok: 'unit',
+    satuan_beli: 'pcs (min. beli 10)',
+    isi_per_pembelian: 10,
+  };
+
+  const result = await pr17PreviewStockQuantityCase(t, {
+    product,
+    qtyCell: '20 pcs',
+    qty: 20,
+    rawQty: '20 pcs',
+  });
+
+  assert.equal(result.summary.readyCount, 1);
+  assert.equal(result.validRows[0].qty, 20);
+});
+
+test('PR17: kg diterima untuk produk dengan satuan stok kg', async (t) => {
+  const product = {
+    ...parentProduct,
+    sku: 'UREA50KG',
+    nama: 'Pupuk Urea Petro',
+    is_active: true,
+    satuan_stok: 'kg',
+    satuan_beli: 'karung (SKU induk, tidak dijual)',
+    isi_per_pembelian: 50,
+  };
+
+  const result = await pr17PreviewStockQuantityCase(t, {
+    product,
+    qtyCell: '50 kg',
+    qty: 50,
+    rawQty: '50 kg',
+  });
+
+  assert.equal(result.summary.readyCount, 1);
+  assert.equal(result.validRows[0].qty, 50);
+});
+
+test('PR17: bks diterima untuk produk yang satuan stoknya bks', async (t) => {
+  const product = {
+    ...activeProduct,
+    sku: 'TEST-BKS',
+    nama: 'Produk Bungkus',
+    satuan_stok: 'bks',
+    satuan_beli: 'bks',
+    isi_per_pembelian: 1,
+  };
+
+  const result = await pr17PreviewStockQuantityCase(t, {
+    product,
+    qtyCell: '2 bks',
+    qty: 2,
+    rawQty: '2 bks',
+  });
+
+  assert.equal(result.summary.readyCount, 1);
+  assert.equal(result.validRows[0].qty, 2);
+});
+
+test('PR17: satuan pcs ditolak untuk produk dengan satuan stok kg', async (t) => {
+  const product = {
+    ...parentProduct,
+    sku: 'UREA50KG',
+    nama: 'Pupuk Urea Petro',
+    is_active: true,
+    satuan_stok: 'kg',
+    satuan_beli: 'karung (SKU induk, tidak dijual)',
+    isi_per_pembelian: 50,
+  };
+
+  const result = await pr17PreviewStockQuantityCase(t, {
+    product,
+    qtyCell: '20 pcs',
+    qty: 20,
+    rawQty: '20 pcs',
+  });
+
+  assert.equal(result.summary.readyCount, 0);
+  assert.equal(result.summary.errorCount, 1);
+  assert.match(result.rejectedRows[0].reason, /satuan/i);
 });
