@@ -13,7 +13,7 @@ const {
   parsePurchasePrice,
 } = require('../../utils/importTemplateParser');
 
-const { isValidIsoDate } = require('../stockHelpers');
+const { isValidIsoDate, round2 } = require('../stockHelpers');
 
 const {
   splitDuplicateImportRows,
@@ -51,6 +51,130 @@ const normalizePurchasePrice = (price, sku) => {
     : price;
 
   return Number(normalized.toFixed(2));
+};
+
+const normalizeStockUnit = (value) => {
+  const match = String(
+    value === undefined || value === null ? '' : value
+  )
+    .trim()
+    .toLowerCase()
+    .match(/^([a-z]+)/);
+
+  if (!match) {
+    return null;
+  }
+
+  const unit = match[1];
+
+  // pcs dan unit merepresentasikan satuan stok yang sama.
+  if (['pc', 'pcs', 'unit'].includes(unit)) {
+    return 'unit';
+  }
+
+  return unit;
+};
+
+const parseStockImportQuantityUnit = (value) => {
+  if (typeof value !== 'string') {
+    return { valid: true, unit: null };
+  }
+
+  const text = value.trim();
+
+  if (!text) {
+    return { valid: true, unit: null };
+  }
+
+  const match = text.match(
+    /^[+-]?\d+(?:[.,]\d+)?\s*([a-z]+)?$/i
+  );
+
+  if (!match) {
+    return { valid: false, unit: null };
+  }
+
+  return {
+    valid: true,
+    unit: match[1] ? normalizeStockUnit(match[1]) : null,
+  };
+};
+
+const convertStockImportQuantity = (product, quantity, sourceValue) => {
+  const parsedUnit = parseStockImportQuantityUnit(sourceValue);
+
+  if (!parsedUnit.valid) {
+    return {
+      error: `Format kuantitas "${String(sourceValue)}" tidak valid`,
+    };
+  }
+
+  const inputUnit = parsedUnit.unit;
+
+  // Angka tanpa satuan tetap kompatibel dengan template lama.
+  if (!inputUnit) {
+    return { quantity };
+  }
+
+  const stockUnit = normalizeStockUnit(product.satuan_stok);
+  const purchaseUnit = normalizeStockUnit(product.satuan_beli);
+
+  // Input sudah menggunakan satuan penyimpanan stok.
+  if (inputUnit === stockUnit) {
+    return { quantity };
+  }
+
+  // Satuan input harus sesuai dengan satuan pembelian produk.
+  if (!purchaseUnit || inputUnit !== purchaseUnit) {
+    return {
+      error: `Satuan "${inputUnit}" tidak sesuai dengan satuan stok/pembelian produk ${product.sku}`,
+    };
+  }
+
+  // Saat ini konversi satuan pembelian berbeda dari satuan stok
+  // hanya didefinisikan untuk karung.
+  if (inputUnit !== 'karung') {
+    return {
+      error: `Konversi satuan "${inputUnit}" untuk produk ${product.sku} belum memiliki konfigurasi konversi`,
+    };
+  }
+
+  const quantityPerPurchase = Number(product.isi_per_pembelian);
+
+  if (
+    !Number.isFinite(quantityPerPurchase) ||
+    quantityPerPurchase <= 0
+  ) {
+    return {
+      error: `Isi per pembelian untuk produk ${product.sku} tidak valid`,
+    };
+  }
+
+  // SKU induk: jumlah karung langsung menjadi satuan stok induk.
+  if (product.is_induk_pemecahan) {
+    return {
+      quantity: round2(quantity * quantityPerPurchase),
+    };
+  }
+
+  // SKU turunan: konversi dari satuan induk ke satuan SKU turunan.
+  const factorToParent = Number(product.faktor_ke_induk);
+
+  if (
+    product.sku_induk &&
+    Number.isFinite(factorToParent) &&
+    factorToParent > 0
+  ) {
+    return {
+      quantity: round2(
+        (quantity * quantityPerPurchase) / factorToParent
+      ),
+    };
+  }
+
+  return {
+    error: `Konfigurasi SKU induk dan faktor konversi untuk produk ${product.sku} tidak valid`,
+  };
 };
 
 const persistStockImportPreview = async (previewData, user) => {
@@ -245,6 +369,7 @@ const previewStockImport = async (file, user) => {
       identifier: rawIdentifier,
       jenis: rawJenis,
       qty: rawQty,
+      rawQtyText: getRawValue('qty', rawQty),
       catatan: catatan || null,
       rawText,
     });
@@ -309,6 +434,7 @@ const previewStockImport = async (file, user) => {
       identifier,
       jenis: rawJenis,
       qty: rawQty,
+      rawQtyText,
       catatan,
       rawText,
     } = row;
@@ -370,32 +496,25 @@ const previewStockImport = async (file, user) => {
       ? template.rows.find((source) => source.rowNumber === rowNumber)
       : null;
 
-    const sourceQty = String(
-      templateSource ? templateSource.cells[3] : ''
-    ).trim();
+    const templateQty =
+      templateSource && Array.isArray(templateSource.cells)
+        ? templateSource.cells[3]
+        : undefined;
 
-    const boughtInSacks = /^\d+(?:[.,]\d+)?\s+karung$/i.test(sourceQty);
-
-    if (
-      boughtInSacks &&
-      (!product.is_induk_pemecahan ||
-        !Number(product.isi_per_pembelian))
-    ) {
-      rejectedRows.push({
-        rowNumber,
-        rawText,
-        reason:
-          'Qty dalam karung hanya berlaku untuk SKU induk dengan isi per pembelian terdaftar',
-      });
-
-      return;
-    }
+    // Untuk XLSX, gunakan nilai asli dari workbook Express.
+    // Untuk CSV, gunakan rawValues.qty dari FastAPI.
+    const sourceQtyValue =
+      templateQty !== undefined &&
+      templateQty !== null &&
+      String(templateQty).trim() !== ''
+        ? templateQty
+        : rawQtyText;
 
     if (!Number.isFinite(parsedQty) || parsedQty === 0) {
       rejectedRows.push({
         rowNumber,
         rawText,
-        reason: `Jumlah qty "${rawQty}" harus berupa angka tidak nol`,
+        reason: `Jumlah qty "${String(rawQty)}" harus berupa angka tidak nol`,
       });
 
       return;
@@ -405,15 +524,29 @@ const previewStockImport = async (file, user) => {
       rejectedRows.push({
         rowNumber,
         rawText,
-        reason: `Jumlah qty "${rawQty}" untuk jenis ${rawJenis} harus lebih besar dari 0`,
+        reason: `Jumlah qty "${String(rawQty)}" untuk jenis ${rawJenis} harus lebih besar dari 0`,
       });
 
       return;
     }
 
-    const stockQty = boughtInSacks
-      ? parsedQty * Number(product.isi_per_pembelian)
-      : parsedQty;
+    const quantityConversion = convertStockImportQuantity(
+      product,
+      parsedQty,
+      sourceQtyValue
+    );
+
+    if (quantityConversion.error) {
+      rejectedRows.push({
+        rowNumber,
+        rawText,
+        reason: quantityConversion.error,
+      });
+
+      return;
+    }
+
+    const stockQty = quantityConversion.quantity;
 
     const signedQty =
       normalizedJenis === 'DAMAGED_OUT'

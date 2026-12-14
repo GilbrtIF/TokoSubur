@@ -4,10 +4,11 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
 const db = require('../../src/config/db');
+const { databaseUrl } = require('../../src/config/env');
 const stockService = require('../../src/services/stockService');
 const stockRepository = require('../../src/repositories/stockRepository');
 
-const EXPECTED_DATABASE = 'tokosubur_stock_import_test';
+const EXPECTED_DATABASE = 'tokosubur';
 
 const OWNER = {
   id: 2,
@@ -112,16 +113,62 @@ const commitPreview = (previewId, user = OWNER) => stockService.commitStockImpor
  * pada database lokal khusus pengujian.
  */
 test.before(async () => {
+  let configuredUrl;
+
+  try {
+    configuredUrl = new URL(databaseUrl);
+  } catch (error) {
+    throw new Error(
+      `DATABASE_URL tidak valid untuk integration test: ${error.name}`,
+      { cause: error }
+    );
+  }
+
+  const configuredHost = configuredUrl.hostname.toLowerCase();
+  const configuredDatabase = decodeURIComponent(
+    configuredUrl.pathname.replace(/^\/+/, '')
+  );
+
+  const allowedLocalHosts = new Set([
+    'localhost',
+    '127.0.0.1',
+    '::1',
+  ]);
+
+  if (
+    !allowedLocalHosts.has(configuredHost) ||
+    configuredDatabase !== EXPECTED_DATABASE
+  ) {
+    throw new Error(
+      `Integration test dibatalkan. Koneksi harus menuju PostgreSQL lokal ${EXPECTED_DATABASE}. ` +
+      `Host aktif: ${configuredHost}; database aktif: ${configuredDatabase || '(kosong)'}`
+    );
+  }
+
   const { rows } = await db.query(
-    'SELECT current_database() AS database_name'
+    `
+      SELECT
+        current_database() AS database_name,
+        inet_server_addr()::text AS server_address
+    `
   );
 
   const databaseName = rows[0].database_name;
+  const serverAddress = rows[0].server_address
+    ? rows[0].server_address.split('/')[0]
+    : null;
 
-  if (databaseName !== EXPECTED_DATABASE) {
+  const isLoopbackAddress = (
+    serverAddress === '::1' ||
+    serverAddress === '127.0.0.1' ||
+    (serverAddress !== null && serverAddress.startsWith('::ffff:127.'))
+  );
+
+  if (databaseName !== EXPECTED_DATABASE || !isLoopbackAddress) {
     throw new Error(
-      `Integration test dibatalkan. Database aktif: ${databaseName}. ` +
-      `Database yang diwajibkan: ${EXPECTED_DATABASE}`
+      `Integration test dibatalkan. Database aktif: ${databaseName}; ` +
+      `server address: ${serverAddress || '(tidak tersedia)'}. ` +
+      `Dibutuhkan PostgreSQL lokal ${EXPECTED_DATABASE}.`
     );
   }
 
