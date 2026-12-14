@@ -7,6 +7,7 @@ rules for offline and online sources.
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import date, datetime
 from typing import Any
@@ -115,6 +116,35 @@ def parse_number(value: Any, *, allow_percent: bool = False) -> float:
         return float(text)
     except ValueError:
         return np.nan
+
+
+EXCEL_EPOCH = pd.Timestamp("1899-12-30")
+EXCEL_SERIAL_MIN = 20_000   # 4 Okt 1954
+EXCEL_SERIAL_MAX = 80_000   # 2 Jan 2119
+
+
+def parse_excel_serial_date(value: Any) -> pd.Timestamp | pd.NaT:
+    """Tanggal Excel yang tersimpan sebagai nomor seri, misalnya 46327 -> 2026-11-01.
+
+    Nomor seri muncul ketika file Excel dibaca ulang lalu ditulis lagi oleh alat lain
+    tanpa format tanggal. Hanya angka di rentang 20000-80000 (tahun 1954-2119) yang
+    dianggap tanggal, supaya angka biasa tidak salah terbaca.
+    """
+    if isinstance(value, bool) or is_empty(value):
+        return pd.NaT
+    if isinstance(value, str):
+        text = value.strip()
+        if not re.fullmatch(r"\d{5}(\.0+)?", text):
+            return pd.NaT
+        value = float(text)
+    if not isinstance(value, (int, float, np.integer, np.floating)):
+        return pd.NaT
+    number = float(value)
+    if not math.isfinite(number) or not number.is_integer():
+        return pd.NaT
+    if not EXCEL_SERIAL_MIN <= number <= EXCEL_SERIAL_MAX:
+        return pd.NaT
+    return EXCEL_EPOCH + pd.Timedelta(days=int(number))
 
 
 def parse_quantity(value: Any) -> tuple[float, str]:
