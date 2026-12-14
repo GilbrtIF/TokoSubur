@@ -85,14 +85,14 @@ const getMarketplaceAnalytics = async (req, res, next) => {
 
 const previewMarketplaceImport = async (req, res, next) => {
   try {
-    const data = await marketplaceMetricsService.previewImport(req.file);
+    const data = await marketplaceMetricsService.previewImport(req.file, req.body.kanal);
     return res.status(200).json({ status: 'success', data });
   } catch (error) { return next(error); }
 };
 
 const commitMarketplaceImport = async (req, res, next) => {
   try {
-    const data = await marketplaceMetricsService.commitImport(req.file);
+    const data = await marketplaceMetricsService.commitImport(req.file, req.body.kanal);
     return res.status(200).json({ status: 'success', data });
   } catch (error) { return next(error); }
 };

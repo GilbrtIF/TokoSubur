@@ -5,8 +5,8 @@ import ManualNotaTab from './manualNota/ManualNotaTab';
 import SalesImportTab from './salesImport/SalesImportTab';
 
 const TABS = [
-  { key: 'manual', label: 'Input Nota Manual', icon: PenLine },
-  { key: 'import', label: 'Import Sales', icon: FileSpreadsheet },
+  { key: 'manual', label: 'Input Manual', icon: PenLine },
+  { key: 'import', label: 'Import File', icon: FileSpreadsheet },
 ];
 
 const HEADINGS = {
@@ -15,7 +15,7 @@ const HEADINGS = {
     desc: 'Catat transaksi penjualan secara manual berdasarkan produk dan kanal penjualan.',
   },
   import: {
-    title: 'Import Sales',
+    title: 'Import Sales (Unggah Berkas)',
     desc: 'Unggah laporan penjualan marketplace atau offline untuk dicatat sebagai transaksi.',
   },
 };
@@ -35,7 +35,7 @@ function TransactionModal({ initialTab, onClose, onSave }) {
   const heading = HEADINGS[tab];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/40 p-3 sm:p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/40 p-3 backdrop-blur-[2px] sm:p-4">
       <button
         type="button"
         aria-label="Tutup modal transaksi"
@@ -47,18 +47,18 @@ function TransactionModal({ initialTab, onClose, onSave }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="transaction-modal-title"
-        className="relative z-10 flex min-h-0 min-w-0 max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+        className="relative z-10 flex min-h-0 min-w-0 max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[90dvh]"
       >
-        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-100 bg-white p-4 sm:p-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-100 bg-white p-4 sm:px-5 sm:py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-[#C6F25E]">
-              {tab === 'manual' ? <PenLine size={20} /> : <FileSpreadsheet size={20} />}
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black text-[#C6F25E]">
+              {tab === 'manual' ? <PenLine size={18} /> : <FileSpreadsheet size={18} />}
             </span>
             <div className="min-w-0">
-              <h2 id="transaction-modal-title" className="text-lg font-bold text-gray-900 sm:text-xl">
+              <h2 id="transaction-modal-title" className="text-sm font-bold text-gray-900 sm:text-base">
                 {heading.title}
               </h2>
-              <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-gray-500 sm:text-sm">
+              <p className="mt-0.5 max-w-xl text-[11px] leading-relaxed text-gray-500 sm:text-xs">
                 {heading.desc}
               </p>
             </div>

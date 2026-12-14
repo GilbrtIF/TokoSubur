@@ -624,7 +624,7 @@ const validateStockImportCommitPayload = (body = {}) => {
  * Data sumbernya adalah preview_data JSONB yang tersimpan
  * melalui stockRepository.saveStockImportPreview().
  */
-const validateStockImportPreviewData = (body = {}) => {
+const validateStockImportPreviewData = (body = {}, { allowEmpty = false } = {}) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new InvariantError('Data preview import harus berupa objek JSON');
   }
@@ -666,6 +666,7 @@ const validateStockImportPreviewData = (body = {}) => {
   }
 
   if (
+    !allowEmpty &&
     validRows.length === 0 &&
     rejectedRows.length === 0 &&
     duplicateCount === 0

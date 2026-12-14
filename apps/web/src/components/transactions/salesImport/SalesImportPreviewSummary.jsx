@@ -1,7 +1,8 @@
 import PropTypes from 'prop-types';
 import { formatRupiah } from '../../../utils/transactionUtils';
 
-function SalesImportPreviewSummary({ file, preview }) {
+function SalesImportPreviewSummary({ file, preview, channelFilter, onChannelFilterChange }) {
+  const channelOptions = [...new Set((preview.rows || []).map((row) => row.kanal).filter((channel) => channel && channel !== '-'))];
   return (
     <div className="space-y-3">
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -15,15 +16,32 @@ function SalesImportPreviewSummary({ file, preview }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold sm:flex sm:flex-wrap sm:text-xs">
-        <span className="rounded-lg bg-green-100 px-2 py-2 text-green-700 sm:px-3 sm:py-1">
-          {preview.newCount} baru
+      {channelOptions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="mr-1 font-medium text-gray-500">Kanal</span>
+          {['all', ...channelOptions].map((channel) => (
+            <button
+              key={channel}
+              type="button"
+              onClick={() => onChannelFilterChange(channel)}
+              aria-pressed={channelFilter === channel}
+              className={`min-h-8 rounded-full border px-3 font-medium transition-colors ${channelFilter === channel ? 'border-black bg-black text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
+            >
+              {channel === 'all' ? 'Semua' : channel}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2 text-xs font-semibold">
+        <span className="rounded-full bg-green-50 px-3 py-1.5 text-green-700">
+          ● {preview.newCount} baris baru
         </span>
-        <span className="rounded-lg bg-gray-100 px-2 py-2 text-gray-600 sm:px-3 sm:py-1">
-          {preview.duplicateCount} duplikat
+        <span className="rounded-full bg-gray-100 px-3 py-1.5 text-gray-600">
+          {preview.duplicateCount} duplikat dilewati
         </span>
-        <span className="rounded-lg bg-red-100 px-2 py-2 text-red-600 sm:px-3 sm:py-1">
-          {preview.errorCount} error
+        <span className="rounded-full bg-red-50 px-3 py-1.5 text-red-600">
+          ● {preview.errorCount} baris error
         </span>
       </div>
     </div>
@@ -33,6 +51,8 @@ function SalesImportPreviewSummary({ file, preview }) {
 SalesImportPreviewSummary.propTypes = {
   file: PropTypes.object.isRequired,
   preview: PropTypes.object.isRequired,
+  channelFilter: PropTypes.string.isRequired,
+  onChannelFilterChange: PropTypes.func.isRequired,
 };
 
 export default SalesImportPreviewSummary;

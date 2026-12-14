@@ -1,137 +1,40 @@
 const path = require('node:path');
 const repository = require('../repositories/marketplaceMetricsRepository');
-const { parseTabularFile, formatExcelDate } = require('../utils/tabularFileParser');
+const dataProcessingClient = require('../integrations/dataProcessingClient');
 const { InvariantError } = require('../exceptions');
 
-const REQUIRED_COLUMNS = ['periode_mulai', 'periode_akhir', 'kanal', 'produk', 'impresi', 'klik', 'pesanan'];
-const ALIASES = {
-  produk: ['sku', 'sku_/_nama_produk', 'nama_produk'],
-  klik: ['klik_/_pengunjung'],
-  rating: ['rating_(1-5)'],
-  harga_tayang: ['harga_tayang_(rp)'],
-};
-const INT_MAX = 2147483647;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const keyOf = ({ periode, kanal, sku }) => `${periode}|${kanal}|${sku}`;
-const text = (value) => String(value === null || value === undefined ? '' : value).trim();
-
-const dateValue = (value) => {
-  const iso = formatExcelDate(value);
-  if (!datePattern.test(iso)) return null;
-  const parsed = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
-};
-
-const numericValue = (value, label, { optional = false, integer = false, max = Infinity, decimals } = {}) => {
-  if (text(value) === '') {
-    if (optional) return null;
-    throw new InvariantError(`${label} wajib diisi`);
+const analyzeFile = async (file, kanal) => {
+  if (kanal !== undefined && (typeof kanal !== 'string' || kanal.length > 60)) {
+    throw new InvariantError('Kanal marketplace tidak valid.');
   }
-  let input = text(value);
-  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(input)) input = input.replaceAll('.', '').replace(',', '.');
-  else if (/^\d+,\d+$/.test(input)) input = input.replace(',', '.');
-  if (!/^\d+(?:\.\d+)?$/.test(input) || (decimals !== undefined && (input.split('.')[1] || '').length > decimals)) {
-    throw new InvariantError(`${label} harus ${integer ? 'bilangan bulat nonnegatif' : `angka nonnegatif${decimals === undefined ? '' : ` dengan maksimal ${decimals} angka di belakang koma`}`}`);
-  }
-  const number = Number(input);
-  if (!Number.isFinite(number) || number < 0 || number > max || (integer && !Number.isInteger(number))) {
-    throw new InvariantError(`${label} harus ${integer ? 'bilangan bulat ' : 'angka '}antara 0 dan ${max === Infinity ? 'batas yang diizinkan' : max}`);
-  }
-  return number;
-};
-
-const addCandidate = (map, identifier, sku) => {
-  const key = text(identifier).toLowerCase();
-  if (!key || !sku) return;
-  if (!map.has(key)) map.set(key, new Set());
-  map.get(key).add(sku);
-};
-
-const analyzeFile = async (file) => {
-  const raw = await parseTabularFile(file, { requiredColumns: REQUIRED_COLUMNS, aliases: ALIASES, allSheets: true });
-  const identifiers = [...new Set(raw.map((row) => text(row.produk)).filter(Boolean))];
-  const references = await repository.findReferences(identifiers);
-  const candidates = new Map();
-  const productsBySku = new Map(references.products.map((product) => [product.sku, product]));
-  const directSkuMap = new Map(references.products.map((product) => [product.sku.toLowerCase(), product.sku]));
-  const historicalPrices = new Map();
-  references.priceHistory.forEach((price) => {
-    const key = `${price.sku}|${price.periode}`;
-    if (!historicalPrices.has(key)) historicalPrices.set(key, new Set());
-    historicalPrices.get(key).add(Number(price.harga));
+  const processed = await dataProcessingClient.previewMarketplaceMetrics(file, kanal);
+  const rows = processed.rows.map((row) => {
+    const value = row.values;
+    return {
+      rowNumber: row.rowNumber, sheet: row.sheet,
+      identifier: value.produk, status: row.status, reason: row.reason,
+      periode: value.periode, periodeMulai: value.periode_mulai,
+      periodeAkhir: value.periode_akhir, kanal: value.kanal, sku: value.sku,
+      impresi: value.impresi, klik: value.klik, pesanan: value.pesanan,
+      rating: value.rating, jumlahUlasan: value.jumlah_ulasan,
+      hargaTayang: value.harga_tayang, aturanSku: value.aturan_sku,
+      skuInferred: value.sku_inferred,
+      warnings: row.warnings || [], suggestions: row.suggestions || [],
+    };
   });
-  references.products.forEach((product) => {
-    addCandidate(candidates, product.sku, product.sku);
-    addCandidate(candidates, product.nama, product.sku);
-  });
-  references.mappings.forEach((mapping) => addCandidate(candidates, mapping.identifier, mapping.sku));
-  const channels = new Map(references.channels.map((channel) => [channel.kanal.toLowerCase().replace(/\s+/g, ''), channel.kanal]));
-  const periods = [...new Set(raw.map((row) => dateValue(row.periode_mulai)).filter(Boolean).map((date) => date.slice(0, 7)))];
-  const existing = new Set((await repository.findExistingKeys(periods)).map(keyOf));
-  const filename = path.basename(file.originalname || 'metrik-marketplace').slice(0, 180);
-  const sourceNames = [...new Set(raw.map((row) => row.sheet ? `${filename}[${row.sheet}]`.slice(0, 200) : filename))];
-  const sourceRows = await repository.findSourceRows(sourceNames);
-  const sourceMap = new Map(sourceRows.map((row) => [`${row.berkas}|${row.baris_excel}`, row]));
-  const seen = new Set();
-  const rows = raw.map((row) => {
-    const result = { rowNumber: row.rowNumber, sheet: row.sheet, identifier: text(row.produk), status: 'invalid', reason: null };
-    try {
-      const periodeMulai = dateValue(row.periode_mulai);
-      const periodeAkhir = dateValue(row.periode_akhir);
-      if (!periodeMulai || !periodeAkhir || periodeAkhir < periodeMulai || periodeAkhir.slice(0, 7) !== periodeMulai.slice(0, 7)) {
-        throw new InvariantError('Periode mulai/akhir harus tanggal valid dalam bulan yang sama');
-      }
-      const kanal = channels.get(text(row.kanal).toLowerCase().replace(/\s+/g, ''));
-      if (!kanal) throw new InvariantError('Kanal marketplace tidak terdaftar');
-      const matches = candidates.get(result.identifier.toLowerCase());
-      if (!matches || !matches.size) throw new InvariantError('Produk/SKU tidak ditemukan di katalog atau mapping');
-      const hargaTayang = numericValue(row.harga_tayang, 'Harga tayang', { optional: true, max: 999999999999.99, decimals: 2 });
-      const impresi = numericValue(row.impresi, 'Impresi', { integer: true, max: INT_MAX });
-      const klik = numericValue(row.klik, 'Klik', { integer: true, max: INT_MAX });
-      const pesanan = numericValue(row.pesanan, 'Pesanan', { integer: true, max: INT_MAX });
-      const rating = numericValue(row.rating, 'Rating', { optional: true, max: 5, decimals: 2 });
-      if (rating !== null && rating < 1) throw new InvariantError('Rating harus antara 1 dan 5');
-      const jumlahUlasan = numericValue(row.jumlah_ulasan, 'Jumlah ulasan', { optional: true, integer: true, max: INT_MAX });
-      const priceMatches = hargaTayang === null ? [] : [...matches].filter((sku) => {
-        const product = productsBySku.get(sku);
-        const history = historicalPrices.get(`${sku}|${periodeMulai.slice(0, 7)}`);
-        return (product && product.harga_jual_online != null && Number(product.harga_jual_online) === hargaTayang)
-          || (history && history.has(hargaTayang));
-      });
-      const source = sourceMap.get(`${row.sheet ? `${filename}[${row.sheet}]`.slice(0, 200) : filename}|${row.rowNumber}`);
-      const sourceMatches = source && source.periode === periodeMulai.slice(0, 7)
-        && source.periode_mulai === periodeMulai && source.periode_akhir === periodeAkhir
-        && source.kanal === kanal && Number(source.impresi) === impresi
-        && Number(source.klik) === klik && Number(source.pesanan) === pesanan
-        && Number(source.harga_tayang) === Number(hargaTayang) && matches.has(source.sku);
-      const directSku = directSkuMap.get(result.identifier.toLowerCase());
-      let resolved = [];
-      if (directSku) resolved = [directSku];
-      else if (matches.size === 1) resolved = [...matches];
-      else if (priceMatches.length === 1) resolved = priceMatches;
-      else if (sourceMatches) resolved = [source.sku];
-      if (resolved.length !== 1) throw new InvariantError('Produk ambigu; gunakan SKU yang tepat');
-      const [sku] = resolved;
-      const metric = { ...result, periode: periodeMulai.slice(0, 7), periodeMulai, periodeAkhir, kanal, sku, impresi, klik, pesanan, rating, jumlahUlasan, hargaTayang,
-        aturanSku: result.identifier.toUpperCase() === sku.toUpperCase() ? 'SKU langsung' : 'Nama/mapping produk', skuInferred: result.identifier.toUpperCase() !== sku.toUpperCase() };
-      const key = keyOf(metric);
-      if (seen.has(key)) return { ...metric, status: 'duplicate', reason: 'Duplikat periode, kanal, dan SKU dalam file' };
-      seen.add(key);
-      if (existing.has(key)) return { ...metric, status: 'duplicate', reason: 'Metrik periode, kanal, dan SKU sudah tersimpan' };
-      return { ...metric, status: 'valid' };
-    } catch (error) {
-      return { ...result, reason: error.message };
-    }
-  });
-  return { total: rows.length, valid: rows.filter((row) => row.status === 'valid').length,
+  return {
+    total: rows.length, valid: rows.filter((row) => row.status === 'valid').length,
     invalid: rows.filter((row) => row.status === 'invalid').length,
-    duplicate: rows.filter((row) => row.status === 'duplicate').length, rows };
+    duplicate: rows.filter((row) => row.status === 'duplicate').length,
+    skippedSheets: processed.skippedSheets || [], rows,
+  };
 };
 
-const previewImport = (file) => analyzeFile(file);
+const previewImport = (file, kanal) => analyzeFile(file, kanal);
 
-const commitImport = async (file) => {
-  const preview = await analyzeFile(file);
+const commitImport = async (file, kanal) => {
+  // Baca ulang file di FastAPI saat commit; hasil preview dari browser tidak dipercaya.
+  const preview = await analyzeFile(file, kanal);
   const filename = path.basename(file.originalname || 'metrik-marketplace').slice(0, 180);
   const validRows = preview.rows.filter((row) => row.status === 'valid');
   const inserted = await repository.insertRows(validRows, filename);

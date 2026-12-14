@@ -6,7 +6,7 @@ export const ALLOWED_FILE_EXTENSIONS = ['.csv', '.xlsx', '.xls'];
 
 export const COLUMN_GUIDE = [
   { name: 'Penjualan Offline', note: 'Tanggal, No. Nota, Nama Produk di Nota, Qty, Harga Satuan, Diskon, Subtotal, Catatan. Semua header wajib ada.', required: true },
-  { name: 'Penjualan Online', note: 'Semua 27 header template wajib ada. Pilih marketplace dan bulan laporan; tanggal pesanan boleh berada di bulan sebelumnya.', required: true },
+  { name: 'Penjualan Online', note: 'Semua 27 header template wajib ada. Pilih marketplace; bulan penjualan otomatis mengikuti TANGGAL PESANAN MASUK pada setiap baris.', required: true },
 ];
 
 export const IMPORT_STATUS_STYLES = {

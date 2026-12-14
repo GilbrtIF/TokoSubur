@@ -553,9 +553,11 @@ const readSalesFile = async (file, options = {}) => {
         ? 'Kanal offline belum terdaftar di database.'
         : 'Pilih marketplace terdaftar sebelum memeriksa laporan online.');
     }
-    const month = toText(options.month) || (parsed.type === 'offline' && parsed.rows.length
-      ? formatExcelDate(parsed.rows[0].cells[0]).slice(0, 7) : '');
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    // Online memakai tanggal pesanan setiap baris, termasuk file lintas bulan.
+    // Offline tetap mengikuti aturan satu bulan per file.
+    const month = parsed.type === 'offline'
+      ? formatExcelDate(parsed.rows[0].cells[0]).slice(0, 7) : null;
+    if (parsed.type === 'offline' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
       throw new InvariantError('Bulan laporan wajib diisi dengan format YYYY-MM.');
     }
     return normalizeSalesTemplateRows(parsed, { kanal: chosenChannel.kanal, month });
