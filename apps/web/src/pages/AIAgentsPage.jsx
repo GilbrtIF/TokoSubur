@@ -80,6 +80,17 @@ function formatTime(isoString) {
   }
 }
 
+function getAISuburStatusLabel(model, aiConfigured = false) {
+  if (!model || model === 'rag-assistant') {
+    return aiConfigured ? 'AI Subur Online' : 'AI Subur Offline';
+  }
+  const normalized = String(model).toLowerCase();
+  const isNvidiaConnected =
+    !normalized.includes('local') &&
+    (normalized.includes('nvidia') || normalized.includes('nemotron'));
+  return isNvidiaConnected ? 'AI Subur Online' : 'AI Subur Offline';
+}
+
 function SourcesDrawer({ sources }) {
   const [open, setOpen] = useState(false);
 
@@ -129,6 +140,7 @@ function AIAgentsPage() {
     loading: true,
     configured: false,
     available: false,
+    aiConfigured: false,
     message: '',
   });
 
@@ -146,6 +158,7 @@ function AIAgentsPage() {
           loading: false,
           configured: Boolean(res.configured),
           available: Boolean(res.available),
+          aiConfigured: Boolean(res.aiConfigured),
           message: res.message || '',
         });
       } catch (err) {
@@ -154,6 +167,7 @@ function AIAgentsPage() {
           loading: false,
           configured: false,
           available: false,
+          aiConfigured: false,
           message:
             err?.response?.data?.message ||
             err?.message ||
@@ -219,11 +233,14 @@ function AIAgentsPage() {
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
+      const usedNvidia =
+        getAISuburStatusLabel(assistantMsg.model) === 'AI Subur Online';
       setHealth((prev) => ({
         ...prev,
         loading: false,
         configured: true,
         available: true,
+        aiConfigured: usedNvidia || prev.aiConfigured,
         message: '',
       }));
     } catch (err) {
@@ -270,23 +287,23 @@ function AIAgentsPage() {
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${
               health.loading
                 ? 'border-gray-200 bg-white text-gray-500'
-                : health.available
+                : health.available && health.aiConfigured
                   ? 'border-green-200 bg-green-50 text-green-700'
-                  : 'border-amber-200 bg-amber-50 text-amber-700'
+                  : 'border-[#ECEBE7] bg-white text-gray-600'
             }`}
           >
             {health.loading ? (
               <Loader2 size={12} className="animate-spin" />
-            ) : health.available ? (
+            ) : health.available && health.aiConfigured ? (
               <CheckCircle2 size={12} />
             ) : (
               <AlertCircle size={12} />
             )}
             {health.loading
               ? 'Memeriksa AI...'
-              : health.available
-                ? 'AI & RAG Aktif'
-                : 'Layanan AI Offline'}
+              : health.available && health.aiConfigured
+                ? 'AI Subur Online'
+                : 'AI Subur Offline'}
           </span>
 
           {/* Context toggle */}
@@ -331,24 +348,37 @@ function AIAgentsPage() {
                       : 'rounded-2xl rounded-tl-sm border border-[#ECEBE7] bg-[#FAF9F6] px-4 py-3.5 text-gray-800'
                   }`}
                 >
-                  {!isUser && (
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#D7F45E] text-black">
-                        <Sparkles size={11} />
-                      </span>
-                      <span className="text-[11px] font-bold text-gray-900">
-                        SuburOnline AI
-                      </span>
-                      {msg.model && (
-                        <span className="rounded-full border border-[#E5E4DE] bg-white px-2 py-0.5 font-mono text-[10px] text-gray-500">
-                          {msg.model}
+                  {!isUser && (() => {
+                    const statusLabel = getAISuburStatusLabel(
+                      msg.model,
+                      health.aiConfigured,
+                    );
+                    const isOnline = statusLabel === 'AI Subur Online';
+                    return (
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#D7F45E] text-black">
+                          <Sparkles size={11} />
                         </span>
-                      )}
-                      <span className="ml-auto text-[10px] text-gray-400">
-                        {formatTime(msg.timestamp)}
-                      </span>
-                    </div>
-                  )}
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            isOnline
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : 'border-[#E5E4DE] bg-white text-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isOnline ? 'bg-emerald-500' : 'bg-gray-400'
+                            }`}
+                          />
+                          {statusLabel}
+                        </span>
+                        <span className="ml-auto text-[10px] text-gray-400">
+                          {formatTime(msg.timestamp)}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {isUser ? (
                     <div>

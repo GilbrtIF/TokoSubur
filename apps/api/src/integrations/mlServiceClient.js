@@ -109,13 +109,22 @@ const syncForecasts = (authOrPayload, options = {}) => {
 
 const health = async () => {
   if (!isConfigured()) {
-    return { configured: false, available: false };
+    return { configured: false, available: false, aiConfigured: false };
   }
   try {
-    await request('GET', '/', undefined, { timeoutMs: 5000 });
-    return { configured: true, available: true };
+    const info = await request('GET', '/', undefined, { timeoutMs: 5000 });
+    return {
+      configured: true,
+      available: true,
+      aiConfigured: Boolean(info && info.ai_configured),
+    };
   } catch (error) {
-    return { configured: true, available: false, message: error.message };
+    return {
+      configured: true,
+      available: false,
+      aiConfigured: false,
+      message: error.message,
+    };
   }
 };
 
