@@ -16,11 +16,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from app.data_processing.core.parsing import is_empty as kosong
-from app.data_processing.core.parsing import normalize_text as normalisasi_teks
-from app.data_processing.core.parsing import parse_date as parse_tanggal
-from app.data_processing.core.parsing import parse_number
-from app.data_processing.core.parsing import parse_quantity as parse_qty
+from app.data_processing.parsing import is_empty as kosong
+from app.data_processing.parsing import normalize_text as normalisasi_teks
+from app.data_processing.parsing import parse_date as parse_tanggal
+from app.data_processing.parsing import parse_number
+from app.data_processing.parsing import parse_quantity as parse_qty
 from app.data_processing.readers.source_loader import (
     METRICS_COLUMNS,
     RawDataBundle,

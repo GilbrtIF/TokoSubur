@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.data_processing.core.settings import Settings
+from app.config import Settings
 from app.main import create_app
 
 

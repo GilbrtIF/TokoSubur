@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from app.models.chat_schema import ChatHistoryItem, ChatRequest, ChatUserInfo
-from app.services.llm_service import LLMChatService
-from app.services.rag_service import (
+from app.ai_chat.schemas import ChatHistoryItem, ChatRequest, ChatUserInfo
+from app.ai_chat.llm_service import LLMChatService
+from app.ai_chat.rag_service import (
     KOLOM_STOK,
     Pencarian,
     analisis,

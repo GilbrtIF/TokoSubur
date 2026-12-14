@@ -4,14 +4,14 @@ Satu-satunya layanan **Python + FastAPI** untuk seluruh ekosistem AI, Machine Le
 
 ---
 
-## 1. Empat Modul di Dalam `apps/fastapi`
+## 1. Empat Fitur Utama di Dalam `apps/fastapi`
 
-| Modul | Prefix Endpoint | Fungsi Utama |
-| :--- | :--- | :--- |
-| **1. Forecasting Stok (`N-HiTS ONNX`)** | `/api/forecasts/*` | Inferensi prediksi stok 186 SKU menggunakan `nhits.onnx` (CPU ONNX Runtime) & sinkronisasi otomatis ke PostgreSQL via Backend Express. |
-| **2. AI Business Assistant (`Gemini`)** | `/api/ai/*` | Chatbot asisten toko pertanian berbasis Google Gemini API (dengan fallback konteks bisnis lokal). |
-| **3. Data Processing, Import Stok & Import Metrik** | `/api/v1/processing/*`, `/api/v1/stock-imports/*`, `/api/v1/marketplace-metrics/*` | Pipeline *data wrangling* arsip ZIP dataset lengkap (17 tabel), preview normalisasi file Import Stok, dan preview file Import Metrik Marketplace (`.csv`/`.xlsx`/`.xls`). |
-| **4. Sales Analytics Engine** | `/sales/*` | Kalkulasi analitik penjualan, margin laba bersih online/offline, metrik konversi marketplace, dan pencarian produk TF-IDF di peringkat produk. |
+| Fitur | Folder | Prefix Endpoint | Fungsi Utama |
+| :--- | :--- | :--- | :--- |
+| **1. Forecasting Stok (`N-HiTS ONNX`)** | `app/forecast/` | `/api/forecasts/*` | Inferensi prediksi stok 186 SKU menggunakan `nhits.onnx` (CPU ONNX Runtime) & sinkronisasi otomatis ke PostgreSQL via Backend Express. |
+| **2. AI Chat & RAG Restok** | `app/ai_chat/` | `/api/ai/*` | Chatbot asisten toko pertanian & mesin RAG rekomendasi restok (OpenRouter Nemotron / Google Gemini + validator anti-halusinasi & fallback lokal). |
+| **3. Sales Analytics Engine** | `app/analytics/` | `/sales/*` | Kalkulasi analitik penjualan, margin laba bersih online/offline, metrik konversi marketplace, dan pencarian produk TF-IDF di peringkat produk. |
+| **4. Data Processing & Import Wrangling** | `app/data_processing/` | `/api/v1/processing/*`, `/api/v1/stock-imports/*`, `/api/v1/marketplace-metrics/*`, `/ready` | Pipeline *data wrangling* arsip ZIP dataset lengkap (17 tabel), preview normalisasi Import Stok (3 sheet), dan preview Import Metrik Marketplace. |
 
 ---
 
@@ -19,17 +19,16 @@ Satu-satunya layanan **Python + FastAPI** untuk seluruh ekosistem AI, Machine Le
 
 ```text
 apps/fastapi/
-├── artifacts/                      # Model nhits.onnx, onnx_model_config.json, fixture, & metrik evaluasi
+├── artifacts/                      # Model nhits.onnx, snapshot RAG, konfigurasi ONNX, & metrik evaluasi
 ├── app/
-│   ├── main.py                     # Entry point utama FastAPI (menggabungkan 4 modul di port 8000)
+│   ├── main.py                     # Entry point utama FastAPI (menggabungkan 4 fitur di port 8000)
 │   ├── __main__.py                 # Menjalankan server via `python -m app`
-│   ├── config.py                   # Konfigurasi Forecasting & AI Chat
-│   ├── api/                        # Router /api/forecasts/* & /api/ai/*
-│   ├── models/                     # Skema Pydantic Forecasting & AI Chat
-│   ├── services/                   # Engine ONNX Runtime, klien Backend Express, & Gemini LLM
-│   ├── data_processing/            # Engine Data Wrangling ZIP, Import Stok & Import Metrik Preview (/api/v1/*)
-│   └── analytics/                  # Engine Sales Analytics (/sales/*)
-├── tests/                          # Unit & API tests terpadu
+│   ├── config.py                   # Satu-satunya file konfigurasi terpadu untuk seluruh 4 fitur
+│   ├── forecast/                   # Fitur 1: router.py, schemas.py, service.py, backend_client.py
+│   ├── ai_chat/                    # Fitur 2: router.py, schemas.py, llm_service.py, rag_service.py
+│   ├── analytics/                  # Fitur 3: router.py, hitung.py, pencarian.py, sumber_data.py
+│   └── data_processing/            # Fitur 4: router.py, schemas.py, exceptions.py, parsing.py, readers/, services/, pipelines/
+├── tests/                          # Unit, API, & RAG regression tests terpadu
 ├── Dockerfile                      # 1 Dockerfile siap deploy ke Railway / Cloud Run
 ├── requirements.txt                # Seluruh dependencies Python dalam 1 tempat
 ├── .env.example                    # Template environment variables
@@ -54,26 +53,16 @@ Copy-Item .env.example .env
 
 - **Health Check:** `http://localhost:8000/` dan `http://localhost:8000/health`
 - **Readiness Data Processing:** `http://localhost:8000/ready`
-- **Swagger UI (Seluruh Endpoint 4 Modul):** `http://localhost:8000/docs`
+- **Swagger UI (Seluruh Endpoint 4 Fitur):** `http://localhost:8000/docs`
 
 ---
 
 ## 4. Konfigurasi Koneksi di Backend Express (`apps/api/.env`) & Hosting
 
-Karena seluruh layanan Python kini menyatu di `apps/fastapi` (`port 8000`), cukup arahkan **kedua URL service** di `apps/api/.env` ke URL FastAPI yang sama:
+Karena seluruh layanan Python menyatu di `apps/fastapi` (`port 8000`), cukup arahkan **kedua URL service** di `apps/api/.env` ke URL FastAPI yang sama:
 
 ```env
 ML_SERVICE_URL=http://localhost:8000
 DATA_PROCESSING_SERVICE_URL=http://localhost:8000
 ```
 *(Saat deploy ke Railway, cukup deploy 3 layanan saja: **`apps/web`**, **`apps/api`**, dan **`apps/fastapi`**, lalu isi `ML_SERVICE_URL` serta `DATA_PROCESSING_SERVICE_URL` di Railway `api` dengan URL domain publik/internal milik `apps/fastapi`.)*
-
-How to run?
-cd c:\UNESA\ASAH\Capstone\TokoSubur\apps\api
-npm run dev
-
-cd c:\UNESA\ASAH\Capstone\TokoSubur\apps\fastapi
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-
-cd c:\UNESA\ASAH\Capstone\TokoSubur\apps\web
-npm run dev

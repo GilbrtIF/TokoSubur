@@ -5,7 +5,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings, get_settings
-from app.models.forecast_schema import BackendForecastPayloadItem
+from app.forecast.schemas import BackendForecastPayloadItem
 
 MISSING_SKU_PATTERN = re.compile(r"SKU tidak ditemukan:\s*(.+)$", re.IGNORECASE)
 

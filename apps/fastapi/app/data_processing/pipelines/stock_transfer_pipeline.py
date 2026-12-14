@@ -25,7 +25,7 @@ from typing import Any
 
 import pandas as pd
 
-from app.data_processing.core.parsing import is_empty, normalize_text, parse_date, parse_quantity
+from app.data_processing.parsing import is_empty, normalize_text, parse_date, parse_quantity
 from app.data_processing.services.sku_mapping import adjacent_transposition, similarity_score
 
 SPLIT_SHEET = "Pemecahan"

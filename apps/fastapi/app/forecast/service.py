@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from app.config import Settings, get_settings
-from app.models.forecast_schema import (
+from app.forecast.schemas import (
     BackendForecastPayloadItem,
     DailySalesRecord,
     InventoryRecommendation,

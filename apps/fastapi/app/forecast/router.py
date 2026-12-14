@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from fastapi import APIRouter, File, Header, HTTPException, Query, UploadFile
 
-from app.models.forecast_schema import (
+from app.forecast.schemas import (
     ModelInfoResponse,
     PredictJsonRequest,
     PredictResponse,
@@ -11,8 +11,8 @@ from app.models.forecast_schema import (
     SyncForecastResponse,
     VerifyModelResponse,
 )
-from app.services.backend_client import BackendIntegrationError, backend_client
-from app.services.forecast_service import (
+from app.forecast.backend_client import BackendIntegrationError, backend_client
+from app.forecast.service import (
     WIB_TZ,
     ForecastInputError,
     ModelNotReadyError,

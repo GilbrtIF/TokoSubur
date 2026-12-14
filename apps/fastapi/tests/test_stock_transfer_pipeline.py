@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.data_processing.core.settings import Settings
+from app.config import Settings
 from app.data_processing.pipelines.stock_import_pipeline import run_stock_import_pipeline
 from app.data_processing.pipelines.stock_transfer_pipeline import (
     StockTransferPipelineError,

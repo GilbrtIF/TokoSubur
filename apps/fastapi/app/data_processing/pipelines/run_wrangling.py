@@ -8,7 +8,7 @@ import io
 import sys
 from pathlib import Path
 
-from app.data_processing.core.config import DataPaths
+from app.config import DataPaths
 from app.data_processing.pipelines.wrangling_pipeline import run_wrangling_pipeline
 
 

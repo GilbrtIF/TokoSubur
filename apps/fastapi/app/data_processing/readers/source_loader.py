@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from app.data_processing.core.exceptions import SourceFileError
+from app.data_processing.exceptions import SourceFileError
 from app.data_processing.readers.excel import read_all_sheets, read_excel_by_header
 
 OFFLINE_COLUMNS = {

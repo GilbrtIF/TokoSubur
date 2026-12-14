@@ -20,8 +20,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from app.data_processing.core.exceptions import DataProcessingError
-from app.data_processing.core.settings import Settings
+from app.data_processing.exceptions import DataProcessingError
+from app.config import Settings
 from app.data_processing.pipelines.wrangling_pipeline import PipelineResult, run_wrangling_pipeline
 
 logger = logging.getLogger(__name__)

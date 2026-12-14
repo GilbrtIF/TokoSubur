@@ -13,7 +13,7 @@ from typing import Any, Mapping
 import numpy as np
 import pandas as pd
 
-from app.data_processing.core.parsing import is_empty, normalize_text, strip_listing_suffix
+from app.data_processing.parsing import is_empty, normalize_text, strip_listing_suffix
 
 DEFAULT_TOLERANCE = 0.10
 DEFAULT_LISTING_SUFFIXES = (

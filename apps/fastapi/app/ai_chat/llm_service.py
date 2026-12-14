@@ -11,8 +11,8 @@ from typing import Any
 import httpx
 
 from app.config import Settings, get_settings
-from app.models.chat_schema import AIHealthResponse, ChatRequest, ChatResponse
-from app.services.rag_service import (
+from app.ai_chat.schemas import AIHealthResponse, ChatRequest, ChatResponse
+from app.ai_chat.rag_service import (
     DEFINITION,
     NAMA_BULAN,
     POPULAR,

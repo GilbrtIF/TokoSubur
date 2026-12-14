@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from app.data_processing.core.parsing import is_empty, normalize_text, parse_date, parse_number, parse_quantity
+from app.data_processing.parsing import is_empty, normalize_text, parse_date, parse_number, parse_quantity
 
 
 def test_empty_values_and_text_normalization():

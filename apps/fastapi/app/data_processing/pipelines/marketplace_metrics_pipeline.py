@@ -29,7 +29,7 @@ from typing import Any, Mapping
 import pandas as pd
 
 from app.analytics.pencarian import IndeksProduk
-from app.data_processing.core.parsing import is_empty, normalize_text, parse_date
+from app.data_processing.parsing import is_empty, normalize_text, parse_date
 from app.data_processing.services.sku_mapping import SkuMapper
 
 REQUIRED_COLUMNS = ("periode_mulai", "periode_akhir", "kanal", "produk", "impresi", "klik", "pesanan")

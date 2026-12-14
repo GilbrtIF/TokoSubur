@@ -1,10 +1,10 @@
 """
 Unified FastAPI Service — Toko Subur (SuburOnline)
 Menggabungkan seluruh layanan Python / AI / Data Science dalam 1 aplikasi & 1 port (8000):
-1. Forecasting Stok (N-HiTS ONNX Runtime)  -> /api/forecasts/*
-2. AI Business Assistant & RAG Restok      -> /api/ai/*
-3. Data Processing, Import Stok & Import Metrik Marketplace -> /api/v1/processing/*, /api/v1/stock-imports/*, /api/v1/marketplace-metrics/*
-4. Sales Analytics Engine                  -> /sales/*
+1. Forecasting Stok (N-HiTS ONNX Runtime)  -> /api/forecasts/*      (app/forecast/)
+2. AI Business Assistant & RAG Restok      -> /api/ai/*             (app/ai_chat/)
+3. Sales Analytics Engine                  -> /sales/*              (app/analytics/)
+4. Data Processing & Import Wrangling      -> /api/v1/* & /ready    (app/data_processing/)
 """
 
 from __future__ import annotations
@@ -19,30 +19,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.analytics import analytics_router
+from app.ai_chat.llm_service import llm_service
+from app.ai_chat.router import router as chat_router
 from app.analytics import sumber_data as analytics_sumber_data
-from app.api import chat_router, forecast_router
-from app.config import get_settings as get_ml_settings
-from app.data_processing.api.v1.router import api_router as data_processing_router
-from app.data_processing.core.logging import configure_logging
-from app.data_processing.core.settings import Settings as DataProcessingSettings
-from app.data_processing.core.settings import settings as default_dp_settings
+from app.analytics.router import router as analytics_router
+from app.config import Settings, configure_logging, get_settings
+from app.data_processing.router import router as data_processing_router
 from app.data_processing.services.archive_processing import ArchiveProcessingService
 from app.data_processing.services.marketplace_metrics import MarketplaceMetricsImportService
 from app.data_processing.services.stock_import import StockImportService
-from app.services.forecast_service import ModelNotReadyError, forecast_service
-from app.services.llm_service import llm_service
+from app.forecast.router import router as forecast_router
+from app.forecast.service import ModelNotReadyError, forecast_service
 
 
-def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
-    dp_config = config or default_dp_settings
-    ml_settings = get_ml_settings()
-    configure_logging(dp_config.log_level)
+def create_app(config: Settings | None = None) -> FastAPI:
+    app_settings = config or get_settings()
+    configure_logging(app_settings.log_level)
     logger = logging.getLogger("tokosubur.fastapi")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        dp_config.ensure_work_dir()
+        app_settings.ensure_work_dir()
         application.state.processing_service.cleanup_expired_runs()
         try:
             forecast_service.load()
@@ -74,10 +71,12 @@ def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    application.state.settings = dp_config
-    application.state.processing_service = ArchiveProcessingService(dp_config)
-    application.state.stock_import_service = StockImportService(dp_config)
-    application.state.marketplace_metrics_service = MarketplaceMetricsImportService(dp_config)
+    application.state.settings = app_settings
+    application.state.processing_service = ArchiveProcessingService(app_settings)
+    application.state.stock_import_service = StockImportService(app_settings)
+    application.state.marketplace_metrics_service = MarketplaceMetricsImportService(
+        app_settings
+    )
 
     application.add_middleware(
         CORSMiddleware,
@@ -87,13 +86,15 @@ def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    @application.get("/", tags=["Health & Readiness"], summary="Status utama layanan FastAPI terpadu")
+    @application.get(
+        "/", tags=["Health & Readiness"], summary="Status utama layanan FastAPI terpadu"
+    )
     def read_root() -> dict[str, Any]:
         """Dipanggil juga oleh Backend Express (`mlServiceClient.health()`)."""
         dp_checks = application.state.processing_service.readiness_checks()
         return {
             "status": "ok",
-            "service": dp_config.service_name,
+            "service": app_settings.service_name,
             "version": "1.0.0",
             "message": "Unified FastAPI Service Tokosubur berjalan dengan baik!",
             "model_loaded": forecast_service.is_loaded,
@@ -102,19 +103,21 @@ def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
             "sales_analytics_source": analytics_sumber_data.get_sumber_status(),
         }
 
-    @application.get("/health", tags=["Health & Readiness"], summary="Detail kesehatan seluruh modul")
+    @application.get(
+        "/health", tags=["Health & Readiness"], summary="Detail kesehatan seluruh modul"
+    )
     def detailed_health() -> dict[str, Any]:
         ai_status = llm_service.get_health()
         dp_checks = application.state.processing_service.readiness_checks()
         return {
             "status": "ok",
-            "service": dp_config.service_name,
+            "service": app_settings.service_name,
             "version": "1.0.0",
             "forecast_model": {
                 "loaded": forecast_service.is_loaded,
-                "model_path": str(ml_settings.onnx_model_path),
-                "backend_api_url": ml_settings.backend_api_url,
-                "service_key_configured": bool(ml_settings.service_api_key),
+                "model_path": str(app_settings.onnx_model_path),
+                "backend_api_url": app_settings.backend_api_url,
+                "service_key_configured": bool(app_settings.service_api_key),
             },
             "ai_agent": ai_status.model_dump(),
             "data_processing": {
@@ -127,7 +130,9 @@ def create_app(config: DataProcessingSettings | None = None) -> FastAPI:
         }
 
     @application.exception_handler(RequestValidationError)
-    async def request_validation_error_handler(request: Request, exc: RequestValidationError):
+    async def request_validation_error_handler(
+        request: Request, exc: RequestValidationError
+    ):
         if request.url.path.startswith("/api/v1/"):
             return JSONResponse(
                 status_code=422,

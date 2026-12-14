@@ -15,7 +15,7 @@ import pandas as pd
 
 from app.analytics import sumber_data
 from app.analytics.sumber_data import SalesDataUnavailableError
-from app.data_processing.core.settings import Settings
+from app.config import Settings
 from app.data_processing.pipelines.marketplace_metrics_pipeline import (
     MarketplaceMetricsPipelineError,
     MetricReferences,

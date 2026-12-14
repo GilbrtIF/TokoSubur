@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from app.data_processing.core.exceptions import HeaderNotFoundError
+from app.data_processing.exceptions import HeaderNotFoundError
 from app.data_processing.readers.excel import read_excel_by_header
 
 

@@ -7,8 +7,8 @@ from typing import Mapping
 
 import pandas as pd
 
-from app.data_processing.core.exceptions import HeaderNotFoundError
-from app.data_processing.core.parsing import is_empty
+from app.data_processing.exceptions import HeaderNotFoundError
+from app.data_processing.parsing import is_empty
 
 
 def read_excel_by_header(

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from app.models.chat_schema import AIHealthResponse, ChatRequest, ChatResponse
-from app.services.llm_service import AIServiceError, llm_service
-from app.services.rag_service import rag_store
+from app.ai_chat.schemas import AIHealthResponse, ChatRequest, ChatResponse
+from app.ai_chat.llm_service import AIServiceError, llm_service
+from app.ai_chat.rag_service import rag_store
 
 router = APIRouter(prefix="/api/ai", tags=["AI Agent (Chat & RAG)"])
 

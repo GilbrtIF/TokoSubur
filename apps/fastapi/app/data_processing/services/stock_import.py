@@ -8,7 +8,7 @@ from typing import BinaryIO
 
 import pandas as pd
 
-from app.data_processing.core.settings import Settings
+from app.config import Settings
 from app.data_processing.pipelines.stock_import_pipeline import (
     StockImportPipelineError,
     run_stock_import_pipeline,

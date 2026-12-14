@@ -11,13 +11,13 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from app.api import chat
-from app.models.chat_schema import ChatRequest
-from app.services import rag_service as rag
+from app.ai_chat import router as chat
+from app.ai_chat.schemas import ChatRequest
+from app.ai_chat import rag_service as rag
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-llm = import_module("app.services.llm_service")
+llm = import_module("app.ai_chat.llm_service")
 SNAPSHOT = Path(__file__).resolve().parents[1] / "artifacts/rag_forecast_snapshot.json"
 
 

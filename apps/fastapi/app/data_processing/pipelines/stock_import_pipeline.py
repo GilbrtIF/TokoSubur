@@ -12,7 +12,7 @@ from typing import Any
 
 import pandas as pd
 
-from app.data_processing.core.parsing import is_empty, parse_date, parse_number
+from app.data_processing.parsing import is_empty, parse_date, parse_number
 from app.data_processing.services.change_log import ChangeLogger
 
 
