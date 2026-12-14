@@ -12,7 +12,12 @@ from typing import Any
 
 import pandas as pd
 
-from app.data_processing.core.parsing import is_empty, parse_date, parse_number
+from app.data_processing.core.parsing import (
+    is_empty,
+    parse_date,
+    parse_excel_serial_date,
+    parse_number,
+)
 from app.data_processing.services.change_log import ChangeLogger
 
 
@@ -166,6 +171,11 @@ def _normalize_date(value: Any) -> str | None:
             except ValueError:
                 return None
 
+    # Tanggal Excel yang tersimpan sebagai nomor seri, misalnya 46327.
+    serial = parse_excel_serial_date(value)
+    if not _is_missing(serial):
+        return serial.strftime("%Y-%m-%d")
+
     # Gunakan helper bersama untuk format tanggal lainnya.
     parsed = parse_date(value)
 
@@ -178,15 +188,29 @@ def _normalize_date(value: Any) -> str | None:
     return pd.Timestamp(parsed).strftime("%Y-%m-%d")
 
 
-def _normalize_quantity(value: Any) -> int | float | None:
-    """Mengubah kuantitas menjadi angka tanpa memaksakan nilai default."""
-    # Restok barang induk boleh ditulis dalam karung, misalnya "1 karung".
-    # Angkanya saja yang diambil; Express mengalikan dengan isi per karung.
-    if isinstance(value, str):
-        sacks = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s+karung\s*", value, flags=re.IGNORECASE)
-        if sacks:
-            value = sacks.group(1).replace(",", ".")
+def _split_quantity(value: Any) -> tuple[Any, str]:
+    """Memisahkan angka dan satuan, misalnya '20 pcs' -> (20.0, 'pcs').
 
+    Aturannya sama dengan parse_quantity di notebook wrangling: titik adalah
+    pemisah desimal ('50.0 kg' -> 50.0). Koma juga diterima sebagai desimal.
+    Nilai tanpa satuan dikembalikan apa adanya dengan satuan kosong.
+    """
+    if isinstance(value, str):
+        match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)\s*", value)
+        if match:
+            return float(match.group(1).replace(",", ".")), match.group(2).lower()
+    return value, ""
+
+
+def _normalize_quantity(value: Any) -> int | float | None:
+    """Mengubah kuantitas menjadi angka tanpa memaksakan nilai default.
+
+    Kuantitas boleh ditulis dengan satuan, misalnya "20 pcs", "2 bks", atau
+    "1 karung". Angkanya saja yang diambil. Teks aslinya tetap ada di
+    rawValues, dan Express membaca teks asli itu untuk mengalikan karung
+    dengan isi per karung.
+    """
+    value, _ = _split_quantity(value)
     parsed = parse_number(value)
 
     if _is_missing(parsed):
@@ -223,8 +247,8 @@ def _record_change(
         return False
 
     # Perbedaan tipe string dan angka tidak dianggap perubahan
-    # apabila nilai numeriknya sama.
-    if column == "qty":
+    # apabila nilai numeriknya sama dan tidak ada satuan yang dibuang.
+    if column == "qty" and not _split_quantity(old_value)[1]:
         old_number = _normalize_quantity(old_value)
         new_number = _normalize_quantity(new_value)
 
