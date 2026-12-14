@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import useSalesImport from '../../../hooks/useSalesImport';
 import SalesImportStepper from './SalesImportStepper';
@@ -9,6 +10,7 @@ import SalesImportFooter from './SalesImportFooter';
 
 function SalesImportTab({ onClose, onSave }) {
   const salesImport = useSalesImport({ onSave });
+  const [channelFilter, setChannelFilter] = useState('all');
 
   const {
     inputRef,
@@ -21,8 +23,6 @@ function SalesImportTab({ onClose, onSave }) {
     channels,
     kanal,
     setKanal,
-    month,
-    setMonth,
     setDragging,
     chooseFile,
     removeFile,
@@ -31,14 +31,23 @@ function SalesImportTab({ onClose, onSave }) {
     backToUpload,
   } = salesImport;
 
+  const previewRows = preview?.rows || [];
+  const visibleRows = channelFilter === 'all'
+    ? previewRows
+    : previewRows.filter((row) => row.kanal === channelFilter);
+  const goToPreview = () => {
+    setChannelFilter('all');
+    goPreview();
+  };
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* Scrollable content; header and footer remain outside this area. */}
-      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain p-3 sm:space-y-5 sm:p-6">
+      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:space-y-5 sm:p-5">
         <SalesImportStepper step={step} />
 
         {step === 1 && (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-4 md:grid-cols-12">
             <SalesImportUploadPanel
               inputRef={inputRef}
               file={file}
@@ -50,18 +59,16 @@ function SalesImportTab({ onClose, onSave }) {
               channels={channels}
               kanal={kanal}
               onKanalChange={setKanal}
-              month={month}
-              onMonthChange={setMonth}
             />
 
-            <SalesImportColumnGuide />
+            <div className="min-w-0 md:col-span-5"><SalesImportColumnGuide /></div>
           </div>
         )}
 
         {step === 2 && preview && file && (
           <div className="min-w-0 space-y-4">
-            <SalesImportPreviewSummary file={file} preview={preview} />
-            <SalesImportPreviewTable rows={preview.rows || []} />
+            <SalesImportPreviewSummary file={file} preview={preview} channelFilter={channelFilter} onChannelFilterChange={setChannelFilter} />
+            <SalesImportPreviewTable rows={visibleRows} />
           </div>
         )}
 
@@ -82,7 +89,7 @@ function SalesImportTab({ onClose, onSave }) {
         loading={loading}
         onClose={onClose}
         onBackToUpload={backToUpload}
-        onGoPreview={goPreview}
+        onGoPreview={goToPreview}
         onSave={handleSave}
       />
     </div>

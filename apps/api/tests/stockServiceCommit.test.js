@@ -59,7 +59,7 @@ const createExistingMovement = (overrides = {}) => ({
 const createBatch = (payload) => {
   let status = 'berhasil';
 
-  if (payload.validRows.length === 0) {
+  if ((payload.newRowCount === undefined ? payload.validRows.length : payload.newRowCount) === 0) {
     status = 'gagal';
   } else if (
     payload.duplicateCount > 0 ||
@@ -73,7 +73,7 @@ const createBatch = (payload) => {
     jenis_impor: 'stok',
     nama_berkas: payload.fileName,
     baris_total: payload.totalRows,
-    baris_baru: payload.validRows.length,
+    baris_baru: payload.newRowCount === undefined ? payload.validRows.length : payload.newRowCount,
     baris_duplikat: payload.duplicateCount,
     baris_ditolak: payload.rejectedRows.length,
     status,
@@ -95,6 +95,9 @@ const mockCommitDependencies = (
     products = [activeProduct],
     existingMovements = [],
     findProductsBySkus,
+    components = [],
+    stocks = [],
+    movementsByRef = [],
   } = {}
 ) => {
   const client = {
@@ -147,6 +150,10 @@ const mockCommitDependencies = (
     async () => existingMovements
   );
 
+  t.mock.method(stockRepository, 'findBundleComponentsBySkus', async () => components);
+  t.mock.method(stockRepository, 'findStockMovementsByRefs', async () => movementsByRef);
+  t.mock.method(stockRepository, 'findCurrentStocksBySkus', async () => stocks);
+
   const insertMock = t.mock.method(
     stockRepository,
     'insertStockImportBatch',
@@ -179,6 +186,246 @@ const mockCommitDependencies = (
     getInsertExecutor: () => insertExecutor,
   };
 };
+
+[
+  ['Pemecahan', { splitRows: [{ source: { sheetName: 'Pemecahan', rowNumber: 2 } }], assemblyRows: [] }],
+  ['Rakit Paket', { splitRows: [], assemblyRows: [{ source: { sheetName: 'Rakit Paket', rowNumber: 2 } }] }],
+  ['kedua sheet', { splitRows: [{ source: { sheetName: 'Pemecahan', rowNumber: 2 } }],
+    assemblyRows: [{ source: { sheetName: 'Rakit Paket', rowNumber: 2 } }] }],
+].forEach(([label, transferOperations]) => {
+  test(`commit menolak preview ${label} yang rusak sebelum insert`, async (t) => {
+    const previewData = createPreviewData({ transferOperations });
+    const mocks = mockCommitDependencies(t, { previewData });
+    await assert.rejects(stockService.commitStockImport({
+      previewId: PREVIEW_ID,
+      requestedByUserId: TEST_USER.id,
+      importedBy: TEST_USER.username,
+    }), (error) => error.statusCode === 400 && /preview tidak valid/.test(error.message));
+    assert.equal(mocks.insertMock.mock.callCount(), 0);
+    assert.equal(mocks.lockMock.mock.callCount(), 0);
+    assert.equal(mocks.productsMock.mock.callCount(), 0);
+    assert.equal(previewData.validRows.length, 1);
+  });
+});
+
+test('commit lama tetap menerima preview Masuk Keluar dengan transferOperations kosong', async (t) => {
+  const previewData = createPreviewData({ transferOperations: {
+    splitRows: [], assemblyRows: [], summary: { totalOperations: 0 },
+  } });
+  const mocks = mockCommitDependencies(t, { previewData });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id, importedBy: TEST_USER.username,
+  });
+  assert.equal(result.insertedCount, 1);
+  assert.equal(mocks.insertMock.mock.callCount(), 1);
+});
+
+const splitOperation = (overrides = {}) => ({
+  source: { sheetName: 'Pemecahan', rowNumber: 2 },
+  operationType: 'SPLIT', fastApiStatus: 'valid', status: 'valid', reason: null,
+  values: { tanggal: '2026-12-04', sku_induk: 'INDUK', sku_hasil: 'HASIL',
+    jumlah_kemasan: 5 },
+  rawValues: { sku_induk: 'INDUK', sku_hasil: 'HASIL', jumlah_kemasan: 5 },
+  movements: [
+    { tanggal: '2026-12-04', sku: 'INDUK', jenis: 'SPLIT_OUT', qty: -10,
+      catatan: 'Pemecahan ke HASIL' },
+    { tanggal: '2026-12-04', sku: 'HASIL', jenis: 'SPLIT_IN', qty: 5,
+      catatan: 'Pemecahan dari INDUK' },
+  ],
+  errors: [], warnings: [], suggestions: [], ...overrides,
+});
+
+const transferOnlyPreview = (transferOperations) => createPreviewData({
+  summary: { totalRows: 0, readyCount: 0, duplicateCount: 0, errorCount: 0 },
+  validRows: [], duplicateRows: [], rejectedRows: [], transferOperations,
+});
+
+const assemblyOperation = (overrides = {}) => ({
+  source: { sheetName: 'Rakit Paket', rowNumber: 2 },
+  operationType: 'ASSEMBLE', fastApiStatus: 'valid', status: 'valid', reason: null,
+  values: { tanggal: '2026-12-04', sku_paket: 'PAKET', jumlah_paket: 2 },
+  rawValues: { sku_paket: 'PAKET', jumlah_paket: 2 },
+  movements: [
+    { tanggal: '2026-12-04', sku: 'KOMP-A', jenis: 'ASSEMBLE_OUT', qty: -4,
+      catatan: 'Perakitan paket PAKET' },
+    { tanggal: '2026-12-04', sku: 'KOMP-B', jenis: 'ASSEMBLE_OUT', qty: -6,
+      catatan: 'Perakitan paket PAKET' },
+    { tanggal: '2026-12-04', sku: 'PAKET', jenis: 'ASSEMBLE_IN', qty: 2,
+      catatan: 'Hasil perakitan paket PAKET' },
+  ],
+  errors: [], warnings: [], suggestions: [], ...overrides,
+});
+
+const splitProducts = [
+  { sku: 'INDUK', is_active: true, is_induk_pemecahan: true },
+  { sku: 'HASIL', is_active: true, sku_induk: 'INDUK', faktor_ke_induk: 2 },
+];
+const assemblyProducts = [
+  { sku: 'PAKET', is_active: true, is_bundle: true },
+  { sku: 'KOMP-A', is_active: true }, { sku: 'KOMP-B', is_active: true },
+];
+const assemblyComponents = [
+  { sku_paket: 'PAKET', sku_komponen: 'KOMP-A', komponen_aktif: true,
+    qty_komponen_per_paket: 2 },
+  { sku_paket: 'PAKET', sku_komponen: 'KOMP-B', komponen_aktif: true,
+    qty_komponen_per_paket: 3 },
+];
+
+test('commit Pemecahan mencatat dua kaki dalam satu batch dan satu baris sumber', async (t) => {
+  const previewData = transferOnlyPreview({ splitRows: [splitOperation()], assemblyRows: [] });
+  const mocks = mockCommitDependencies(t, {
+    previewData,
+    products: [
+      { sku: 'INDUK', is_active: true, is_induk_pemecahan: true },
+      { sku: 'HASIL', is_active: true, sku_induk: 'INDUK', faktor_ke_induk: 2 },
+    ],
+    stocks: [{ sku: 'INDUK', stok: 20 }, { sku: 'HASIL', stok: 0 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id, importedBy: TEST_USER.username,
+  });
+  const payload = mocks.getInsertPayload();
+  assert.equal(payload.totalRows, 1);
+  assert.equal(payload.newRowCount, 1);
+  assert.deepEqual(payload.validRows.map((row) => row.jenis), ['SPLIT_OUT', 'SPLIT_IN']);
+  assert.deepEqual(payload.validRows.map((row) => row.refSuffix), ['SPLIT-2', 'SPLIT-2']);
+  assert.equal(mocks.getInsertExecutor(), mocks.client);
+  assert.equal(mocks.lockMock.mock.calls[0].arguments[1], mocks.client);
+  assert.equal(result.insertedCount, 2);
+  assert.equal(result.insertedSourceRows, 1);
+  assert.equal(result.batch.barisBaru, 1);
+});
+
+test('commit Pemecahan menolak operasi bila stok berubah setelah preview', async (t) => {
+  const previewData = transferOnlyPreview({ splitRows: [splitOperation()], assemblyRows: [] });
+  const mocks = mockCommitDependencies(t, {
+    previewData,
+    products: [
+      { sku: 'INDUK', is_active: true, is_induk_pemecahan: true },
+      { sku: 'HASIL', is_active: true, sku_induk: 'INDUK', faktor_ke_induk: 2 },
+    ],
+    stocks: [{ sku: 'INDUK', stok: 3 }, { sku: 'HASIL', stok: 0 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id, importedBy: TEST_USER.username,
+  });
+  assert.equal(result.insertedCount, 0);
+  assert.equal(result.batch.barisDitolak, 1);
+  assert.equal(mocks.getInsertPayload().validRows.length, 0);
+  assert.match(mocks.getInsertPayload().rejectedRows[0].reason, /tidak mencukupi/);
+});
+
+test('commit Rakit Paket menyimpan seluruh kaki sebagai satu operasi', async (t) => {
+  const mocks = mockCommitDependencies(t, {
+    previewData: transferOnlyPreview({ splitRows: [], assemblyRows: [assemblyOperation()] }),
+    products: assemblyProducts, components: assemblyComponents,
+    stocks: [{ sku: 'KOMP-A', stok: 10 }, { sku: 'KOMP-B', stok: 10 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  });
+  const payload = mocks.getInsertPayload();
+  assert.equal(payload.totalRows, 1);
+  assert.equal(payload.newRowCount, 1);
+  assert.deepEqual(payload.validRows.map((row) => row.qty), [-4, -6, 2]);
+  assert.deepEqual(payload.validRows.map((row) => row.refSuffix),
+    ['ASSEMBLE-2', 'ASSEMBLE-2', 'ASSEMBLE-2']);
+  assert.equal(result.insertedCount, 3);
+});
+
+test('commit tiga sheet memakai satu batch dan simulasi gabungan', async (t) => {
+  const previewData = createPreviewData({
+    validRows: [createValidRow({ sku: 'INDUK', qty: 50 })],
+    transferOperations: { splitRows: [splitOperation()], assemblyRows: [assemblyOperation()] },
+  });
+  const mocks = mockCommitDependencies(t, {
+    previewData,
+    products: [...splitProducts, ...assemblyProducts], components: assemblyComponents,
+    stocks: [{ sku: 'INDUK', stok: 0 }, { sku: 'KOMP-A', stok: 10 },
+      { sku: 'KOMP-B', stok: 10 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  });
+  assert.equal(mocks.insertMock.mock.callCount(), 1);
+  assert.equal(mocks.getInsertPayload().totalRows, 3);
+  assert.equal(mocks.getInsertPayload().newRowCount, 3);
+  assert.equal(mocks.getInsertPayload().validRows.length, 6);
+  assert.equal(result.insertedCount, 6);
+  assert.equal(result.batch.barisBaru, 3);
+});
+
+test('konfigurasi transfer berubah setelah preview: operasi ditolak utuh', async (t) => {
+  const mocks = mockCommitDependencies(t, {
+    previewData: transferOnlyPreview({ splitRows: [splitOperation()], assemblyRows: [] }),
+    products: [splitProducts[0], { ...splitProducts[1], faktor_ke_induk: 3 }],
+    stocks: [{ sku: 'INDUK', stok: 100 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  });
+  assert.equal(result.insertedCount, 0);
+  assert.equal(mocks.getInsertPayload().validRows.length, 0);
+  assert.match(mocks.getInsertPayload().rejectedRows[0].reason, /tidak sesuai/);
+});
+
+test('stok komponen kurang: Rakit Paket ditolak tanpa mutasi parsial', async (t) => {
+  const mocks = mockCommitDependencies(t, {
+    previewData: transferOnlyPreview({ splitRows: [], assemblyRows: [assemblyOperation()] }),
+    products: assemblyProducts, components: assemblyComponents,
+    stocks: [{ sku: 'KOMP-A', stok: 10 }, { sku: 'KOMP-B', stok: 5 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  });
+  assert.equal(result.insertedCount, 0);
+  assert.equal(mocks.getInsertPayload().rejectedRows.length, 1);
+  assert.match(mocks.getInsertPayload().rejectedRows[0].rawText, /Rakit Paket/);
+});
+
+test('operasi transfer identik yang muncul setelah preview dihitung sebagai duplikat', async (t) => {
+  const stored = splitOperation().movements.map((row) => ({
+    ...row, ref: 'IMPORT-10-SPLIT-2', sumber: row.catatan,
+  }));
+  mockCommitDependencies(t, {
+    previewData: transferOnlyPreview({ splitRows: [splitOperation()], assemblyRows: [] }),
+    products: splitProducts, existingMovements: stored, movementsByRef: stored,
+    stocks: [{ sku: 'INDUK', stok: 100 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  });
+  assert.equal(result.insertedCount, 0);
+  assert.equal(result.batch.barisDuplikat, 1);
+  assert.equal(result.batch.barisDitolak, 0);
+});
+
+test('kecocokan sebagian kaki transfer dicatat sebagai conflict', async (t) => {
+  const stored = [{ ...splitOperation().movements[0],
+    ref: 'IMPORT-10-SPLIT-2', sumber: 'Pemecahan ke HASIL' }];
+  const mocks = mockCommitDependencies(t, {
+    previewData: transferOnlyPreview({ splitRows: [splitOperation()], assemblyRows: [] }),
+    products: splitProducts, existingMovements: stored, movementsByRef: stored,
+    stocks: [{ sku: 'INDUK', stok: 100 }],
+  });
+  const result = await stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  });
+  assert.equal(result.insertedCount, 0);
+  assert.equal(result.batch.barisDitolak, 1);
+  assert.match(mocks.getInsertPayload().rejectedRows[0].reason, /Sebagian mutasi/);
+});
+
+test('preview transfer dengan bentuk JSONB rusak ditolak sebelum query bisnis', async (t) => {
+  const mocks = mockCommitDependencies(t, {
+    previewData: createPreviewData({ transferOperations: { splitRows: {}, assemblyRows: [] } }),
+  });
+  await assert.rejects(stockService.commitStockImport({
+    previewId: PREVIEW_ID, requestedByUserId: TEST_USER.id,
+  }), /Struktur operasi transfer/);
+  assert.equal(mocks.lockMock.mock.callCount(), 0);
+  assert.equal(mocks.insertMock.mock.callCount(), 0);
+});
 
 // ============================================================
 // 1. Commit berhasil menggunakan preview tersimpan.

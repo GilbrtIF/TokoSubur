@@ -8,7 +8,7 @@ const ITEMS = [
 
 function SalesImportStepper({ step }) {
   return (
-    <div className="mb-5 grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-2 rounded-xl border border-gray-100 bg-[#FAF9F6] p-2">
       {ITEMS.map(({ number, label }) => {
         const active = step === number;
         const done = step > number;
@@ -16,10 +16,10 @@ function SalesImportStepper({ step }) {
         return (
           <div
             key={number}
-            className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 ${
+            className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-2.5 sm:gap-3 sm:px-3 ${
               active
                 ? 'border-gray-200 bg-white'
-                : 'border-transparent bg-[#FAF9F6]'
+                : 'border-transparent bg-transparent'
             }`}
           >
             <span
@@ -35,10 +35,10 @@ function SalesImportStepper({ step }) {
             </span>
 
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+              <p className={`text-[10px] font-semibold uppercase tracking-wider ${active ? 'text-[#6B8E23]' : 'text-gray-400'}`}>
                 {active ? `Langkah ${number} aktif` : done ? 'Selesai' : `Langkah ${number}`}
               </p>
-              <p className="break-words text-sm text-gray-800">{label}</p>
+              <p className="break-words text-[11px] leading-tight text-gray-800 sm:text-xs">{label}</p>
             </div>
           </div>
         );

@@ -17,7 +17,6 @@ export default function useSalesImport({ onSave }) {
   const [dragging, setDragging] = useState(false);
   const [channels, setChannels] = useState([]);
   const [kanal, setKanal] = useState('');
-  const [month, setMonth] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -58,7 +57,7 @@ export default function useSalesImport({ onSave }) {
     setError('');
 
     try {
-      const result = await previewSalesFile(file, { kanal, month });
+      const result = await previewSalesFile(file, { kanal });
       setPreview(result);
       setStep(2);
     } catch (err) {
@@ -100,8 +99,6 @@ export default function useSalesImport({ onSave }) {
     channels,
     kanal,
     setKanal,
-    month,
-    setMonth,
     setDragging,
     chooseFile,
     removeFile,

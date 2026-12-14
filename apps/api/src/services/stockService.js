@@ -1,10 +1,15 @@
 const crypto = require('crypto');
 const stockRepository = require('../repositories/stockRepository');
+const productRepository = require('../repositories/productRepository');
 const dataProcessingClient = require('../integrations/dataProcessingClient');
 const InvariantError = require('../exceptions/invariantError');
 const NotFoundError = require('../exceptions/notFoundError');
 const AuthenticationError = require('../exceptions/authenticationError');
-const { parseStockTemplate } = require('../utils/importTemplateParser');
+const { ServiceUnavailableError } = require('../exceptions');
+const {
+  parseStockTemplate,
+  parsePurchasePrice,
+} = require('../utils/importTemplateParser');
 
 const {
   validateStockImportPreviewData,
@@ -21,6 +26,22 @@ const IMPORT_MOVEMENT_ALIASES = {
   damaged_out: 'DAMAGED_OUT',
   penyesuaian: 'ADJUSTMENT',
   adjustment: 'ADJUSTMENT',
+};
+
+// SKU induk 50 kg mengikuti aturan normalisasi harga pada pipeline.
+const PURCHASE_PRICE_PARENT_SKUS = new Set([
+  'UREA50KG',
+  'KCL50KG',
+  'DLMT50KG',
+  'FRTPHS50KG',
+]);
+
+const normalizePurchasePrice = (price, sku) => {
+  const normalized = PURCHASE_PRICE_PARENT_SKUS.has(sku)
+    ? price / 50
+    : price;
+
+  return Number(normalized.toFixed(2));
 };
 
 const toNullableNumber = (value) => {
@@ -235,7 +256,7 @@ const expandRepackItem = (item) => {
   ];
 };
 
-const createBatchMovements = async ({ tanggal, items }) => {
+const createBatchMovementsInTransaction = async ({ tanggal, items }, client) => {
   // 1. Kumpulkan semua SKU yang disebut di payload (termasuk kemasan repack).
   const requestedSkus = new Set();
   items.forEach((item) => {
@@ -247,7 +268,7 @@ const createBatchMovements = async ({ tanggal, items }) => {
 
   const initialProducts = await stockRepository.findProductsBySkus([
     ...requestedSkus,
-  ]);
+  ], client);
   const productMap = new Map(initialProducts.map((p) => [p.sku, p]));
 
   const ensureActiveProduct = (sku, label = 'Produk') => {
@@ -306,7 +327,7 @@ const createBatchMovements = async ({ tanggal, items }) => {
   if (extraParentSkus.size > 0) {
     const parentProducts = await stockRepository.findProductsBySkus([
       ...extraParentSkus,
-    ]);
+    ], client);
     parentProducts.forEach((p) => productMap.set(p.sku, p));
     extraParentSkus.forEach((parentSku) =>
       ensureActiveProduct(parentSku, 'Produk induk')
@@ -319,7 +340,7 @@ const createBatchMovements = async ({ tanggal, items }) => {
   if (bundleSkus.size > 0) {
     const components = await stockRepository.findBundleComponentsBySkus([
       ...bundleSkus,
-    ]);
+    ], client);
 
     components.forEach((comp) => {
       if (!comp.komponen_aktif) {
@@ -347,8 +368,10 @@ const createBatchMovements = async ({ tanggal, items }) => {
   const allInvolvedSkus = [
     ...new Set([...productMap.keys(), ...componentSkus]),
   ];
+  await stockRepository.lockStockImportMovements(
+    allInvolvedSkus.map((sku) => ({ tanggal, sku })), client);
   const currentStocks =
-    await stockRepository.findCurrentStocksBySkus(allInvolvedSkus);
+    await stockRepository.findCurrentStocksBySkus(allInvolvedSkus, client);
   const simulatedStockMap = new Map(
     currentStocks.map((s) => [s.sku, Number(s.stok)])
   );
@@ -477,7 +500,7 @@ const createBatchMovements = async ({ tanggal, items }) => {
   });
 
   const { insertedRows, updatedStocks } =
-    await stockRepository.insertStockMovementsBatch(movementsToInsert);
+    await stockRepository.insertStockMovementsBatch(movementsToInsert, client);
 
   return {
     summary: {
@@ -500,6 +523,10 @@ const createBatchMovements = async ({ tanggal, items }) => {
     })),
   };
 };
+
+const createBatchMovements = (payload) =>
+  stockRepository.withStockMutationTransaction((client) =>
+    createBatchMovementsInTransaction(payload, client));
 
 const getOpnameSheet = async ({ level, search }) => {
   const rows = await stockRepository.findOpnameSheet({ level, search });
@@ -575,9 +602,11 @@ const getOpnameHistory = async ({ sku, tanggal, limit, offset }) => {
   };
 };
 
-const submitStockOpname = async ({ tanggal, level, items }) => {
+const submitStockOpnameInTransaction = async ({ tanggal, level, items }, client) => {
   const skus = [...new Set(items.map((item) => item.sku))];
-  const products = await stockRepository.findProductsBySkus(skus);
+  await stockRepository.lockStockImportMovements(
+    skus.map((sku) => ({ tanggal, sku })), client);
+  const products = await stockRepository.findProductsBySkus(skus, client);
   const productMap = new Map(products.map((p) => [p.sku, p]));
 
   skus.forEach((sku) => {
@@ -600,7 +629,8 @@ const submitStockOpname = async ({ tanggal, level, items }) => {
 
   const duplicateOpnameSkus = await stockRepository.findExistingOpnameOnDate(
     tanggal,
-    skus
+    skus,
+    client
   );
   if (duplicateOpnameSkus.length > 0) {
     throw new InvariantError(
@@ -608,7 +638,7 @@ const submitStockOpname = async ({ tanggal, level, items }) => {
     );
   }
 
-  const currentStocks = await stockRepository.findCurrentStocksBySkus(skus);
+  const currentStocks = await stockRepository.findCurrentStocksBySkus(skus, client);
   const stockMap = new Map(currentStocks.map((s) => [s.sku, Number(s.stok)]));
 
   const entries = items.map((item) => {
@@ -658,7 +688,7 @@ const submitStockOpname = async ({ tanggal, level, items }) => {
     await stockRepository.saveOpnameSession({
       tanggal,
       entries,
-    });
+    }, client);
 
   return {
     tanggal,
@@ -689,6 +719,10 @@ const submitStockOpname = async ({ tanggal, level, items }) => {
     })),
   };
 };
+
+const submitStockOpname = (payload) =>
+  stockRepository.withStockMutationTransaction((client) =>
+    submitStockOpnameInTransaction(payload, client));
 
 const IMPORT_REF_PREFIX = 'IMPORT-';
 const IMPORT_DEFAULT_SUMBER_PREFIX = 'Import Berkas (';
@@ -798,6 +832,317 @@ const persistStockImportPreview = async (previewData, user) => {
   };
 };
 
+const TRANSFER_SHEET_ORDER = { 'Masuk Keluar': 0, Pemecahan: 1, 'Rakit Paket': 2 };
+const transferIssue = (field, message) => ({
+  field, code: 'EXPRESS_VALIDATION', message,
+});
+const positiveQuantity = (value) =>
+  value !== null && value !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
+const transferPlanKey = ({ tanggal, sku, jenis, qty }) =>
+  JSON.stringify([tanggal, sku, jenis, Number(qty)]);
+const movementCounts = (movements, keyForMovement) => {
+  const counts = new Map();
+  movements.forEach((movement) => {
+    const key = keyForMovement(movement);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  return counts;
+};
+const sameCounts = (left, right) =>
+  left.size === right.size && [...left].every(([key, count]) => right.get(key) === count);
+const overlapsCounts = (left, right) =>
+  [...left].some(([key]) => right.has(key));
+
+const transferNote = (operationType, movement, value) => {
+  if (value.catatan) return value.catatan;
+  if (operationType === 'SPLIT') {
+    return movement.jenis === 'SPLIT_OUT'
+      ? `Pemecahan ke ${value.sku_hasil}` : `Pemecahan dari ${value.sku_induk}`;
+  }
+  return movement.jenis === 'ASSEMBLE_OUT'
+    ? `Perakitan paket ${value.sku_paket}` : `Hasil perakitan paket ${value.sku_paket}`;
+};
+
+const transferOperation = (row, operationType) => ({
+    source: { sheetName: row.sheet, rowNumber: row.rowNumber },
+    operationType,
+    fastApiStatus: row.status,
+    status: row.status,
+    reason: row.reason,
+    values: row.values,
+    rawValues: row.rawValues,
+    movements: row.movements.map((movement) => ({
+      ...movement,
+      catatan: transferNote(operationType, movement, row.values),
+    })),
+    errors: [...row.errors],
+    warnings: [...row.warnings],
+    suggestions: [...row.suggestions],
+});
+
+const rejectTransferOperation = (operation, field, message, status = 'invalid') => {
+  const target = operation;
+  target.status = status;
+  target.reason = message;
+  target.errors.push(transferIssue(field, message));
+};
+
+const validateTransferOperation = (operation, products, componentsByBundle) => {
+  if (operation.status !== 'valid') return;
+  const value = operation.values;
+  const { tanggal } = value;
+  if (!isValidIsoDate(tanggal)) {
+    rejectTransferOperation(operation, 'tanggal', 'Tanggal operasi tidak valid');
+    return;
+  }
+  if (operation.movements.some((movement) =>
+    String(movement.catatan || '').length > MAX_SUMBER_LENGTH)) {
+    rejectTransferOperation(operation, 'catatan', 'Catatan mutasi maksimal 200 karakter');
+    return;
+  }
+  const getProduct = (sku, field) => {
+    const product = products.get(String(sku || '').toUpperCase());
+    if (!product) throw new Error(`${field} tidak ditemukan di katalog`);
+    if (!product.is_active) throw new Error(`${field} sudah nonaktif`);
+    return product;
+  };
+
+  try {
+    let expected;
+    if (operation.operationType === 'SPLIT') {
+      const parent = getProduct(value.sku_induk, 'Barang induk');
+      const result = getProduct(value.sku_hasil, 'SKU hasil');
+      if (!parent.is_induk_pemecahan) throw new Error('Produk induk bukan barang induk pemecahan');
+      if (result.sku_induk !== parent.sku) throw new Error('Relasi SKU hasil dan barang induk tidak sesuai');
+      if (!positiveQuantity(result.faktor_ke_induk)) throw new Error('Faktor konversi SKU hasil tidak valid');
+      if (!positiveQuantity(value.jumlah_kemasan)) throw new Error('Jumlah kemasan tidak valid');
+      const qtyInduk = round2(Number(value.jumlah_kemasan) * Number(result.faktor_ke_induk));
+      const qtyHasil = round2(value.jumlah_kemasan);
+      if (!Number.isFinite(qtyInduk) || !Number.isFinite(qtyHasil) ||
+        qtyInduk <= 0 || qtyHasil <= 0) throw new Error('Hasil konversi mutasi tidak valid');
+      expected = [
+        { tanggal, sku: parent.sku, jenis: 'SPLIT_OUT', qty: -qtyInduk },
+        { tanggal, sku: result.sku, jenis: 'SPLIT_IN', qty: qtyHasil },
+      ];
+    } else {
+      const bundle = getProduct(value.sku_paket, 'SKU paket');
+      if (!bundle.is_bundle) throw new Error('Produk bukan bundle');
+      if (!positiveQuantity(value.jumlah_paket)) throw new Error('Jumlah paket tidak valid');
+      const components = componentsByBundle.get(bundle.sku) || [];
+      if (components.length === 0) throw new Error('Komponen bundle belum dikonfigurasi');
+      expected = components.map((component) => {
+        const product = getProduct(component.sku_komponen, 'Komponen paket');
+        if (!component.komponen_aktif || !positiveQuantity(component.qty_komponen_per_paket)) {
+          throw new Error('Komponen paket atau rasio kebutuhan tidak valid');
+        }
+        const qty = round2(Number(value.jumlah_paket) * Number(component.qty_komponen_per_paket));
+        if (!Number.isFinite(qty) || qty <= 0) throw new Error('Hasil perhitungan komponen tidak valid');
+        return { tanggal, sku: product.sku, jenis: 'ASSEMBLE_OUT', qty: -qty };
+      });
+      const bundleQty = round2(value.jumlah_paket);
+      if (!Number.isFinite(bundleQty) || bundleQty <= 0) throw new Error('Hasil perhitungan paket tidak valid');
+      expected.push({ tanggal, sku: bundle.sku, jenis: 'ASSEMBLE_IN', qty: bundleQty });
+    }
+    const actualCounts = movementCounts(operation.movements, transferPlanKey);
+    const expectedCounts = movementCounts(expected, transferPlanKey);
+    if (!sameCounts(actualCounts, expectedCounts)) {
+      throw new Error('Rencana mutasi FastAPI tidak sesuai dengan konfigurasi produk Express');
+    }
+  } catch (error) {
+    rejectTransferOperation(operation, 'movements', error.message);
+  }
+};
+
+const transferFingerprint = (movement) =>
+  movementFingerprint({ ...movement, note: movement.catatan });
+const storedTransferFingerprint = (movement) =>
+  movementFingerprint({ ...movement, note: noteFromStoredMovement(movement) });
+
+const classifyTransferDuplicates = async (operations, executor) => {
+  const candidates = operations.filter((operation) => operation.status === 'valid');
+  if (candidates.length === 0) return;
+  const dates = candidates.map((operation) => operation.values.tanggal).sort();
+  const skus = [...new Set(candidates.flatMap((operation) =>
+    operation.movements.map((movement) => movement.sku)))];
+  const matchingRows = await stockRepository.findExistingStockMovementsForDedup({
+    minDate: dates[0], maxDate: dates[dates.length - 1], skus,
+  }, executor);
+  const refs = [...new Set(matchingRows.map((row) => String(row.ref || '')).filter(Boolean))];
+  const completeRows = refs.length > 0
+    ? await stockRepository.findStockMovementsByRefs(refs, executor) : [];
+  const groups = new Map();
+  completeRows.forEach((row) => {
+    if (!groups.has(row.ref)) groups.set(row.ref, []);
+    groups.get(row.ref).push(row);
+  });
+  const ungrouped = matchingRows.filter((row) => !row.ref || !groups.has(row.ref));
+  const consumed = new Set();
+  candidates.forEach((operation) => {
+    const fingerprints = movementCounts(operation.movements, transferFingerprint);
+    const exactRef = [...groups].find(([ref, rows]) =>
+      !consumed.has(ref) && sameCounts(fingerprints, movementCounts(rows, storedTransferFingerprint)));
+    if (exactRef) {
+      consumed.add(exactRef[0]);
+      const target = operation;
+      target.status = 'duplicate';
+      target.reason = `Operasi identik sudah tercatat dengan referensi ${exactRef[0]}`;
+      return;
+    }
+    const partial = [...groups].some(([ref, rows]) => !consumed.has(ref) &&
+      overlapsCounts(fingerprints, movementCounts(rows, storedTransferFingerprint))) ||
+      ungrouped.some((row) => fingerprints.has(storedTransferFingerprint(row)));
+    if (partial) {
+      rejectTransferOperation(operation, 'movements',
+        'Sebagian mutasi cocok dengan transaksi tersimpan; operasi perlu diperiksa', 'conflict');
+    }
+  });
+};
+
+const simulateTransferStock = async (operations, validRows, rejectedRows, executor) => {
+  const events = [
+    ...validRows.map((row) => ({
+      tanggal: row.tanggal,
+      sheetName: 'Masuk Keluar',
+      rowNumber: row.rowNumber,
+      movements: [{ sku: row.sku, qty: row.qty }],
+      row,
+    })),
+    ...operations.filter((operation) => operation.status === 'valid').map((operation) => ({
+      tanggal: operation.values.tanggal,
+      sheetName: operation.source.sheetName,
+      rowNumber: operation.source.rowNumber,
+      movements: operation.movements,
+      operation,
+    })),
+  ];
+  if (events.length === 0) return;
+  const skus = [...new Set(events.flatMap((event) =>
+    event.movements.map((movement) => movement.sku)))];
+  const stocks = await stockRepository.findCurrentStocksBySkus(skus, executor);
+  const balance = new Map(stocks.map((stock) => [stock.sku, Number(stock.stok)]));
+  events.sort((left, right) =>
+    left.tanggal.localeCompare(right.tanggal) ||
+    TRANSFER_SHEET_ORDER[left.sheetName] - TRANSFER_SHEET_ORDER[right.sheetName] ||
+    left.rowNumber - right.rowNumber);
+  const rejectEvent = (event, message) => {
+    if (event.operation) {
+      rejectTransferOperation(event.operation, 'stock', message);
+      return;
+    }
+    const index = validRows.indexOf(event.row);
+    validRows.splice(index, 1);
+    rejectedRows.push({
+      rowNumber: event.rowNumber,
+      rawText: [event.row.tanggal, event.row.sku, event.row.jenis,
+        event.row.qty, event.row.catatan].filter((value) => value !== null).join(' | '),
+      reason: message,
+    });
+  };
+  events.forEach((event) => {
+    const outgoing = new Map();
+    event.movements.filter((movement) => movement.qty < 0).forEach((movement) => {
+      outgoing.set(movement.sku, (outgoing.get(movement.sku) || 0) - movement.qty);
+    });
+    const shortage = [...outgoing].find(([sku, needed]) =>
+      !Number.isFinite(balance.get(sku) === undefined ? 0 : balance.get(sku)) ||
+      (balance.get(sku) || 0) < 0 ||
+      (balance.get(sku) || 0) < needed);
+    if (shortage) {
+      rejectEvent(event, `Stok ${shortage[0]} tidak mencukupi: dibutuhkan ${shortage[1]}, tersedia ${balance.get(shortage[0]) || 0}`);
+      return;
+    }
+    const negativeStartingStock = event.movements.some((movement) =>
+      !Number.isFinite(balance.get(movement.sku) === undefined ? 0 : balance.get(movement.sku)) ||
+      (balance.get(movement.sku) || 0) < 0);
+    if (negativeStartingStock) {
+      rejectEvent(event, 'Saldo stok awal tidak valid untuk operasi');
+      return;
+    }
+    const nextBalances = new Map();
+    event.movements.forEach((movement) => {
+      const previous = nextBalances.has(movement.sku)
+        ? nextBalances.get(movement.sku) : (balance.get(movement.sku) || 0);
+      nextBalances.set(movement.sku, round2(previous + movement.qty));
+    });
+    if ([...nextBalances.values()].some((value) => !Number.isFinite(value) || value < 0)) {
+      rejectEvent(event, 'Saldo hasil simulasi tidak valid');
+      return;
+    }
+    nextBalances.forEach((value, sku) => balance.set(sku, value));
+  });
+};
+
+const revalidateTransferProducts = async (operations, executor) => {
+  const valid = operations.filter((operation) => operation.status === 'valid');
+  if (valid.length > 0) {
+    const referencedSkus = [...new Set(valid.flatMap((operation) =>
+      operation.operationType === 'SPLIT'
+        ? [operation.values.sku_induk, operation.values.sku_hasil]
+        : [operation.values.sku_paket]).filter(Boolean))];
+    const bundleSkus = [...new Set(valid
+      .filter((operation) => operation.operationType === 'ASSEMBLE')
+      .map((operation) => operation.values.sku_paket).filter(Boolean))];
+    const [initialProducts, components] = await Promise.all([
+      stockRepository.findProductsBySkus(referencedSkus, executor),
+      bundleSkus.length > 0 ? stockRepository.findBundleComponentsBySkus(bundleSkus, executor) : [],
+    ]);
+    const products = new Map(initialProducts.map((product) => [product.sku.toUpperCase(), product]));
+    const componentSkus = [...new Set(components.map((component) => component.sku_komponen))]
+      .filter((sku) => !products.has(sku.toUpperCase()));
+    if (componentSkus.length > 0) {
+      const extraProducts = await stockRepository.findProductsBySkus(componentSkus, executor);
+      extraProducts.forEach((product) => products.set(product.sku.toUpperCase(), product));
+    }
+    const componentsByBundle = new Map();
+    components.forEach((component) => {
+      if (!componentsByBundle.has(component.sku_paket)) componentsByBundle.set(component.sku_paket, []);
+      componentsByBundle.get(component.sku_paket).push(component);
+    });
+    valid.forEach((operation) => validateTransferOperation(operation, products, componentsByBundle));
+  }
+};
+
+const processTransferOperations = async (processed, validRows, rejectedRows) => {
+  const splitRows = processed.splitRows || [];
+  const assemblyRows = processed.assemblyRows || [];
+  const operations = [
+    ...splitRows.map((row) => transferOperation(row, 'SPLIT')),
+    ...assemblyRows.map((row) => transferOperation(row, 'ASSEMBLE')),
+  ];
+  await revalidateTransferProducts(operations);
+  await classifyTransferDuplicates(operations);
+  if (operations.length > 0) {
+    await simulateTransferStock(operations, validRows, rejectedRows);
+  }
+  const accepted = operations.filter((operation) => operation.status === 'valid');
+  return {
+    splitRows: operations.filter((operation) => operation.operationType === 'SPLIT'),
+    assemblyRows: operations.filter((operation) => operation.operationType === 'ASSEMBLE'),
+    summary: {
+      totalOperations: operations.length,
+      validOperations: accepted.length,
+      invalidOperations: operations.filter((operation) => operation.status === 'invalid').length,
+      duplicateOperations: operations.filter((operation) => operation.status === 'duplicate').length,
+      conflictOperations: operations.filter((operation) => operation.status === 'conflict').length,
+      movementCount: accepted.reduce((count, operation) => count + operation.movements.length, 0),
+      incomingMovements: accepted.reduce((count, operation) =>
+        count + operation.movements.filter((movement) => movement.qty > 0).length, 0),
+      outgoingMovements: accepted.reduce((count, operation) =>
+        count + operation.movements.filter((movement) => movement.qty < 0).length, 0),
+    },
+  };
+};
+
+const summarizeTransferSheet = (rows) => ({
+  totalRows: rows.length,
+  valid: rows.filter((row) => row.status === 'valid').length,
+  invalid: rows.filter((row) => row.status === 'invalid' || row.status === 'conflict').length,
+  duplicate: rows.filter((row) => row.status === 'duplicate').length,
+  rowsWithWarnings: rows.filter((row) => row.warnings.length > 0).length,
+  movements: rows.filter((row) => row.status === 'valid')
+    .reduce((count, row) => count + row.movements.length, 0),
+});
+
 
 const previewStockImport = async (file, user) => {
   if (!file) {
@@ -805,14 +1150,43 @@ const previewStockImport = async (file, user) => {
   }
 
   const template = /\.xlsx?$/i.test(file.originalname || '')
-    ? parseStockTemplate(file) : null;
-  // FastAPI menerima bentuk kanonik dari sheet Masuk Keluar setelah header template diverifikasi.
-  const processed = await dataProcessingClient.previewStockImport(template ? template.processingFile : file);
+    ? parseStockTemplate(file)
+    : null;
+
+  // Tahap 1: Kirim file ke Data Processing.
+  // Masuk Keluar dinormalisasi, sedangkan dua sheet transfer diteruskan.
+  const processed = await dataProcessingClient.previewStockImport(
+    template ? template.processingFile : file
+  );
 
   const rawRows = Array.isArray(processed.rows) ? processed.rows : [];
+  const splitRows = processed.splitRows || [];
+  const assemblyRows = processed.assemblyRows || [];
   const fileName = file.originalname || processed.fileName || 'import_stok.csv';
 
-  if (rawRows.length === 0) {
+  // Pastikan seluruh baris dari workbook dikembalikan Data Processing.
+  if (
+    template &&
+    [
+      [template.sheets['Masuk Keluar'], rawRows],
+      [template.sheets.Pemecahan, splitRows],
+      [template.sheets['Rakit Paket'], assemblyRows],
+    ].some(
+      ([source, returned]) =>
+        source.length !== returned.length ||
+        source.some(
+          (row) =>
+            !returned.some((item) => item.rowNumber === row.rowNumber)
+        )
+    )
+  ) {
+    throw new ServiceUnavailableError(
+      'Data Processing tidak mengembalikan seluruh baris sumber import stok.',
+      502
+    );
+  }
+
+  if (rawRows.length + splitRows.length + assemblyRows.length === 0) {
     throw new InvariantError(
       'Berkas tidak memiliki baris data untuk diproses'
     );
@@ -855,14 +1229,13 @@ const previewStockImport = async (file, user) => {
         ? String(values.catatan).trim()
         : '';
 
+    const getRawValue = (key, fallback) => {
+      const value = rawValues[key];
 
-const getRawValue = (key, fallback) => {
-  const value = rawValues[key];
-
-  return value !== undefined && value !== null
-    ? value
-    : fallback;
-};
+      return value !== undefined && value !== null
+        ? value
+        : fallback;
+    };
 
     const rawText = [
       getRawValue('tanggal', tanggal),
@@ -880,12 +1253,26 @@ const getRawValue = (key, fallback) => {
       .map(String)
       .join(' | ');
 
-
     const parsingErrors = Array.isArray(sourceRow.errors)
       ? sourceRow.errors
       : [];
+
     if (template && template.rowErrors.has(rowNumber)) {
-      parsingErrors.push(...template.rowErrors.get(rowNumber).map((message) => ({ message })));
+      const combinedAdjustment =
+        splitRows.length + assemblyRows.length > 0 &&
+        ['ADJUSTMENT', 'PENYESUAIAN'].includes(
+          String(values.jenis || '').trim().toUpperCase()
+        );
+
+      parsingErrors.push(
+        ...template.rowErrors
+          .get(rowNumber)
+          .filter(
+            (message) =>
+              !combinedAdjustment || !message.startsWith('Jenis harus')
+          )
+          .map((message) => ({ message }))
+      );
     }
 
     // Baris dengan error FastAPI tidak boleh masuk ke validasi bisnis.
@@ -920,28 +1307,7 @@ const getRawValue = (key, fallback) => {
     });
   });
 
-if (candidateRows.length === 0) {
-  return persistStockImportPreview(
-    {
-      fileName,
-      summary: {
-        totalRows: rawRows.length,
-        readyCount: 0,
-        duplicateCount: 0,
-        errorCount: rejectedRows.length,
-      },
-      validRows: [],
-      duplicateRows: [],
-      rejectedRows,
-      headerMapping: processed.headerMapping || {},
-      processingSummary: processed.summary,
-      changeLog: processed.changeLog || [],
-    },
-    user
-  );
-}
-
-  // Tahap 3: Ambil SKU dan nama produk untuk pencarian katalog.
+  // Tahap 3: Siapkan SKU dan nama produk untuk pencarian katalog.
   const upperSkus = [];
   const lowerTexts = [];
 
@@ -1057,11 +1423,28 @@ if (candidateRows.length === 0) {
 
     const parsedQty = Number(rawQty);
 
-    const templateSource = template ? template.rows.find((source) => source.rowNumber === rowNumber) : null;
-    const sourceQty = String(templateSource ? templateSource.cells[3] : '').trim();
+    const templateSource = template
+      ? template.rows.find((source) => source.rowNumber === rowNumber)
+      : null;
+
+    const sourceQty = String(
+      templateSource ? templateSource.cells[3] : ''
+    ).trim();
+
     const boughtInSacks = /^\d+(?:[.,]\d+)?\s+karung$/i.test(sourceQty);
-    if (boughtInSacks && (!product.is_induk_pemecahan || !Number(product.isi_per_pembelian))) {
-      rejectedRows.push({ rowNumber, rawText, reason: 'Qty dalam karung hanya berlaku untuk SKU induk dengan isi per pembelian terdaftar' });
+
+    if (
+      boughtInSacks &&
+      (!product.is_induk_pemecahan ||
+        !Number(product.isi_per_pembelian))
+    ) {
+      rejectedRows.push({
+        rowNumber,
+        rawText,
+        reason:
+          'Qty dalam karung hanya berlaku untuk SKU induk dengan isi per pembelian terdaftar',
+      });
+
       return;
     }
 
@@ -1085,19 +1468,82 @@ if (candidateRows.length === 0) {
       return;
     }
 
-    const stockQty = boughtInSacks ? parsedQty * Number(product.isi_per_pembelian) : parsedQty;
+    const stockQty = boughtInSacks
+      ? parsedQty * Number(product.isi_per_pembelian)
+      : parsedQty;
+
     const signedQty =
       normalizedJenis === 'DAMAGED_OUT'
         ? -Math.abs(stockQty)
         : stockQty;
 
-    const supplier = String(templateSource ? templateSource.cells[5] : '').trim();
-    const purchasePrice = templateSource ? templateSource.cells[4] : null;
-    const note = [catatan, normalizedJenis === 'RESTOCK_IN' && supplier ? `Supplier: ${supplier}` : '',
-      normalizedJenis === 'RESTOCK_IN' && templateSource && purchasePrice !== '' ? `Harga beli satuan: ${purchasePrice}` : '']
-      .filter(Boolean).join('; ');
+    let purchase = null;
+
+    // Informasi harga dan supplier hanya diproses untuk RESTOK template.
+    if (normalizedJenis === 'RESTOCK_IN' && templateSource) {
+        const supplierCell = templateSource.cells[5];
+
+        const supplierCode = String(
+          supplierCell === null || supplierCell === undefined
+            ? ''
+            : supplierCell
+        ).trim().toUpperCase();
+
+      const purchasePrice = parsePurchasePrice(
+        templateSource.cells[4]
+      );
+
+      if (!Number.isFinite(purchasePrice) || purchasePrice <= 0) {
+        rejectedRows.push({
+          rowNumber,
+          rawText,
+          reason: 'Harga beli satuan RESTOK tidak valid',
+        });
+
+        return;
+      }
+
+      if (!supplierCode) {
+        rejectedRows.push({
+          rowNumber,
+          rawText,
+          reason: 'Supplier wajib diisi untuk RESTOK',
+        });
+
+        return;
+      }
+
+      const purchasePricePerStockUnit = normalizePurchasePrice(
+        purchasePrice,
+        product.sku
+      );
+
+      purchase = {
+        supplierCode,
+        purchasePrice: Number(purchasePrice.toFixed(2)),
+        purchasePricePerStockUnit,
+      };
+    }
+
+    const purchaseNote = purchase
+      ? [
+          `Supplier: ${purchase.supplierCode}`,
+          `Harga beli: ${purchase.purchasePrice}`,
+          `Harga/unit stok: ${purchase.purchasePricePerStockUnit}`,
+        ].join('; ')
+      : '';
+
+    const note = [catatan, purchaseNote]
+      .filter(Boolean)
+      .join('; ');
+
     if (note.length > 200) {
-      rejectedRows.push({ rowNumber, rawText, reason: 'Keterangan beserta informasi restok maksimal 200 karakter' });
+      rejectedRows.push({
+        rowNumber,
+        rawText,
+        reason: 'Keterangan beserta informasi restok maksimal 200 karakter',
+      });
+
       return;
     }
 
@@ -1110,13 +1556,53 @@ if (candidateRows.length === 0) {
       jenis: normalizedJenis,
       qty: signedQty,
       catatan: note || null,
+      purchase,
       rawText,
     });
   });
 
-  // Tahap 6: Periksa duplikat.
+  // Tahap 6: Pastikan supplier transaksi RESTOK terdaftar.
+  const supplierCodes = [
+    ...new Set(
+      candidateValidRows
+        .map((row) =>
+          row.purchase ? row.purchase.supplierCode : null
+        )
+        .filter(Boolean)
+    ),
+  ];
+
+  const supplierChecks = await Promise.all(
+    supplierCodes.map(async (supplierCode) => [
+      supplierCode,
+      await productRepository.supplierExists(supplierCode),
+    ])
+  );
+
+  const supplierStatus = new Map(supplierChecks);
+  const supplierValidatedRows = [];
+
+  candidateValidRows.forEach((row) => {
+    const supplierCode = row.purchase
+      ? row.purchase.supplierCode
+      : null;
+
+    if (supplierCode && !supplierStatus.get(supplierCode)) {
+      rejectedRows.push({
+        rowNumber: row.rowNumber,
+        rawText: row.rawText,
+        reason: `Supplier "${supplierCode}" tidak ditemukan dalam master supplier`,
+      });
+
+      return;
+    }
+
+    supplierValidatedRows.push(row);
+  });
+
+  // Tahap 7: Periksa duplikat di dalam file dan database.
   const { uniqueRows, duplicateRows: duplicates } =
-    await splitDuplicateImportRows(candidateValidRows);
+    await splitDuplicateImportRows(supplierValidatedRows);
 
   const validRows = uniqueRows.map((row) => ({
     rowNumber: row.rowNumber,
@@ -1127,6 +1613,7 @@ if (candidateRows.length === 0) {
     jenis: row.jenis,
     qty: row.qty,
     catatan: row.catatan,
+    ...(row.purchase ? { purchase: row.purchase } : {}),
   }));
 
   const duplicateRows = duplicates.map(({ row, reason }) => ({
@@ -1135,7 +1622,14 @@ if (candidateRows.length === 0) {
     reason,
   }));
 
-  // Tahap 7: Pertahankan format respons lama untuk frontend.
+  // Tahap 8: Proses operasi Pemecahan dan Rakit Paket.
+  const transferOperations = await processTransferOperations(
+    processed,
+    validRows,
+    rejectedRows
+  );
+
+  // Pertahankan format respons lama untuk frontend.
   return persistStockImportPreview(
     {
       fileName,
@@ -1151,9 +1645,150 @@ if (candidateRows.length === 0) {
       headerMapping: processed.headerMapping || {},
       processingSummary: processed.summary,
       changeLog: processed.changeLog || [],
+      transferOperations,
+      transferSummary: {
+        pemecahan: summarizeTransferSheet(transferOperations.splitRows),
+        rakitPaket: summarizeTransferSheet(transferOperations.assemblyRows),
+      },
+      transferChangeLog: processed.transferChangeLog || [],
     },
     user
   );
+};
+
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validateTransferPreview = (previewData) => {
+  if (!Object.hasOwn(previewData, 'transferOperations')) return null;
+  const transfer = previewData.transferOperations;
+  if (!isRecord(transfer) || !Array.isArray(transfer.splitRows) ||
+    !Array.isArray(transfer.assemblyRows)) {
+    throw new InvariantError('Struktur operasi transfer pada preview tidak valid');
+  }
+  const seenSources = new Set();
+  const checkOperation = (operation, sheetName, operationType) => {
+    if (!isRecord(operation) || !isRecord(operation.source) ||
+      operation.source.sheetName !== sheetName ||
+      !Number.isSafeInteger(operation.source.rowNumber) || operation.source.rowNumber < 1 ||
+      operation.operationType !== operationType ||
+      !['valid', 'invalid', 'duplicate', 'conflict'].includes(operation.status) ||
+      !['valid', 'invalid', 'duplicate'].includes(operation.fastApiStatus) ||
+      (operation.status === 'valid' && operation.fastApiStatus !== 'valid') ||
+      !isRecord(operation.values) || typeof operation.values.tanggal !== 'string' ||
+      !isRecord(operation.rawValues) || !Array.isArray(operation.movements) ||
+      !Array.isArray(operation.errors) || !Array.isArray(operation.warnings) ||
+      !Array.isArray(operation.suggestions) ||
+      (operation.status === 'valid' && operation.movements.length === 0) ||
+      operation.movements.some((movement) => !isRecord(movement) ||
+        !isValidIsoDate(movement.tanggal) ||
+        typeof movement.sku !== 'string' || !movement.sku.trim() ||
+        !['SPLIT_OUT', 'SPLIT_IN', 'ASSEMBLE_OUT', 'ASSEMBLE_IN'].includes(movement.jenis) ||
+        !Number.isFinite(movement.qty) || movement.qty === 0 ||
+        typeof movement.catatan !== 'string' || movement.catatan.length > MAX_SUMBER_LENGTH)) {
+      throw new InvariantError(`Operasi ${sheetName} pada preview tidak valid`);
+    }
+    const sourceKey = `${sheetName}:${operation.source.rowNumber}`;
+    if (seenSources.has(sourceKey)) throw new InvariantError(`Baris sumber ${sourceKey} berulang`);
+    seenSources.add(sourceKey);
+    return structuredClone(operation);
+  };
+  return [
+    ...transfer.splitRows.map((operation) => checkOperation(operation, 'Pemecahan', 'SPLIT')),
+    ...transfer.assemblyRows.map((operation) => checkOperation(operation, 'Rakit Paket', 'ASSEMBLE')),
+  ];
+};
+
+const transferRejectedRow = (operation) => {
+  const values = operation.rawValues || operation.values;
+  const details = operation.operationType === 'SPLIT'
+    ? `SKU_INDUK=${values.sku_induk || values.barang_induk || operation.values.sku_induk || ''} | SKU_HASIL=${values.sku_hasil || operation.values.sku_hasil || ''} | JUMLAH=${values.jumlah_kemasan || operation.values.jumlah_kemasan || ''}`
+    : `SKU_PAKET=${values.sku_paket || operation.values.sku_paket || ''} | JUMLAH=${values.jumlah_paket || operation.values.jumlah_paket || ''}`;
+  return {
+    rowNumber: operation.source.rowNumber,
+    rawText: `[${operation.source.sheetName}] ${details}`,
+    reason: operation.reason || operation.errors.map((error) => error.message).join('; ') || 'Operasi transfer tidak valid',
+  };
+};
+
+const commitMultiSheetStockImport = async (preview, client, importedBy, operations) => {
+  const data = preview.preview_data;
+  if (!Array.isArray(data.validRows) || !Array.isArray(data.duplicateRows) ||
+    !Array.isArray(data.rejectedRows)) {
+    throw new InvariantError('Struktur baris Masuk Keluar pada preview tidak valid');
+  }
+  const { fileName, duplicateCount, validRows, rejectedRows } =
+    validateStockImportPreviewData(data, { allowEmpty: true });
+  const sourceLegacyTotal = validRows.length + duplicateCount + rejectedRows.length;
+  const sourceTotal = sourceLegacyTotal + operations.length;
+
+  const lockRows = [
+    ...validRows,
+    ...operations.filter((operation) => operation.status === 'valid')
+      .flatMap((operation) => operation.movements),
+  ];
+  await stockRepository.lockStockImportMovements(lockRows, client);
+
+  if (validRows.length > 0) {
+    const products = await stockRepository.findProductsBySkus(
+      [...new Set(validRows.map((row) => row.sku))], client);
+    const productMap = new Map(products.map((product) => [product.sku, product]));
+    validRows.forEach((row) => {
+      const product = productMap.get(row.sku);
+      if (!product) throw new NotFoundError(`Produk dengan SKU ${row.sku} tidak ditemukan`);
+      if (!product.is_active) throw new InvariantError(`Produk ${row.sku} sudah nonaktif (discontinue)`);
+    });
+  }
+  await revalidateTransferProducts(operations, client);
+  const { uniqueRows, duplicateRows } = await splitDuplicateImportRows(validRows, client);
+  await classifyTransferDuplicates(operations, client);
+  await simulateTransferStock(operations, uniqueRows, rejectedRows, client);
+
+  const acceptedTransfers = operations.filter((operation) => operation.status === 'valid');
+  const transferDuplicates = operations.filter((operation) => operation.status === 'duplicate');
+  const transferRejected = operations.filter((operation) =>
+    operation.status === 'invalid' || operation.status === 'conflict');
+  const movementRows = [
+    ...uniqueRows,
+    ...acceptedTransfers.flatMap((operation) => operation.movements.map((movement) => ({
+      ...movement,
+      rowNumber: operation.source.rowNumber,
+      refSuffix: `${operation.operationType}-${operation.source.rowNumber}`,
+    }))),
+  ];
+  const allRejected = [...rejectedRows, ...transferRejected.map(transferRejectedRow)];
+  const totalDuplicate = duplicateCount + duplicateRows.length + transferDuplicates.length;
+  const newRowCount = uniqueRows.length + acceptedTransfers.length;
+  if (newRowCount + totalDuplicate + allRejected.length !== sourceTotal) {
+    throw new InvariantError('Perhitungan baris sumber import stok tidak konsisten');
+  }
+  const { batch, insertedMovements } = await stockRepository.insertStockImportBatch({
+    fileName,
+    totalRows: sourceTotal,
+    validRows: movementRows,
+    newRowCount,
+    duplicateCount: totalDuplicate,
+    rejectedRows: allRejected,
+    importedBy: importedBy || preview.requested_by_username,
+  }, client);
+  return {
+    batch: {
+      batchId: Number(batch.batch_id),
+      jenisImpor: batch.jenis_impor,
+      berkas: batch.nama_berkas,
+      barisTotal: Number(batch.baris_total),
+      barisBaru: Number(batch.baris_baru),
+      barisDuplikat: Number(batch.baris_duplikat),
+      barisDitolak: Number(batch.baris_ditolak),
+      status: batch.status,
+      diimporOleh: batch.diimpor_oleh,
+      diimporPada: batch.diimpor_pada,
+    },
+    insertedCount: insertedMovements.length,
+    insertedSourceRows: newRowCount,
+    insertedTransferOperations: acceptedTransfers.length,
+    skippedDuplicateCount: duplicateRows.length,
+    transferDuplicateCount: transferDuplicates.length,
+    rejectedLoggedCount: allRejected.length,
+  };
 };
 
 
@@ -1184,6 +1819,11 @@ const commitStockImport = async ({
       requestedByUserId: userId,
     },
     async (preview, client) => {
+      const operations = isRecord(preview.preview_data)
+        ? validateTransferPreview(preview.preview_data) : null;
+      if (operations && operations.length > 0) {
+        return commitMultiSheetStockImport(preview, client, importedBy, operations);
+      }
       // Tahap 1: Validasi data preview dari PostgreSQL.
       const {
         fileName,

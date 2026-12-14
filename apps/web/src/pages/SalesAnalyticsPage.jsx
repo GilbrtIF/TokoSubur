@@ -26,13 +26,18 @@ function SalesAnalyticsPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [importResult, setImportResult] = useState(null);
 
+  const breadcrumb = <div className="mb-8 -mx-4 -mt-4 hidden border-b border-[#EBEAE6] px-6 py-5 text-xs text-[#888780] md:-mx-6 md:flex md:px-6">
+    Workspace <span className="px-2 text-[#C2C0B9]">/</span> <span className="font-medium text-[#292821]">Sales Analytics</span>
+  </div>;
   const header = <AnalyticsHeader range={months} onPeriodChange={(value) => { setMonths(value); setImportResult(null); }} onImport={() => setImportOpen(true)} />;
   const importDialog = importOpen && <MarketplaceMetricsImportModal onClose={() => setImportOpen(false)} onImported={(result) => {
     setImportResult(result);
     queryClient.invalidateQueries({ queryKey: ['sales-analytics'] });
   }} />;
 
-  if (isLoading || error || !data) return <div className="mx-auto w-full max-w-7xl space-y-5 pb-10">{header}
+  if (isLoading || error || !data) return <div className="mx-auto w-full max-w-7xl space-y-5 pb-10">
+    {breadcrumb}
+    {header}
     {importDialog}
     {error ? <div role="alert" className="rounded-2xl border border-red-100 bg-white p-6 text-center text-sm text-red-600">{error.message} <button type="button" onClick={() => refetch()} className="font-semibold underline">Coba lagi</button></div>
       : <div className="flex h-64 items-center justify-center rounded-2xl border border-gray-100 bg-white text-sm text-gray-500">Memuat Sales Analytics...</div>}
@@ -48,6 +53,7 @@ function SalesAnalyticsPage() {
   ];
 
   return <div className="mx-auto w-full max-w-7xl space-y-5 pb-10">
+    {breadcrumb}
     {header}
     {importDialog}
     {importResult && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-800">Import selesai: {importResult.inserted} baris disimpan, {importResult.duplicate} duplikat dilewati, {importResult.invalid} tidak valid.</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { FileEdit, FileUp } from 'lucide-react';
 import ManualStockForm from './manualStock/ManualStockForm';
@@ -16,8 +16,8 @@ const HEADINGS = {
     desc: 'Pilih SKU yang ingin ditambahkan, lalu klik Okey untuk kembali ke Input Manual',
   },
   import: {
-    title: 'Catat Stok (Unggah Berkas)',
-    desc: 'Unggah berkas untuk mencatat restok, retur pembeli, atau barang rusak',
+    title: 'Catat Stok',
+    desc: 'Unggah berkas catatan stok dalam format CSV atau Excel',
   },
 };
 
@@ -26,20 +26,26 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [date, setDate] = useState(todayString());
   const [rows, setRows] = useState([]);
+  const [importBusy, setImportBusy] = useState(false);
+
+  const handleClose = useCallback(() => {
+    if (!importBusy) onClose();
+  }, [importBusy, onClose]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') handleClose();
     };
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [handleClose]);
 
   const view = tab === 'import' ? 'import' : pickerOpen ? 'picker' : 'manual';
   const heading = HEADINGS[view];
 
   const switchTab = (next) => {
+    if (importBusy) return;
     setTab(next);
     setPickerOpen(false);
   };
@@ -56,7 +62,7 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={handleClose}
         aria-hidden="true"
       />
 
@@ -64,19 +70,19 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-stock-title"
-        className="relative z-10 flex max-h-[calc(100dvh-1.5rem)] min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[90dvh]"
+        className="relative z-10 flex max-h-[90dvh] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-[24px] bg-white shadow-xl"
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black text-[#C6F25E]">
-              {tab === 'import' ? <FileUp size={18} /> : <FileEdit size={18} />}
+        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-[#C6F25E] sm:h-12 sm:w-12 sm:rounded-2xl">
+              <FileEdit size={20} className="sm:h-6 sm:w-6" />
             </span>
             <div className="min-w-0">
-              <h2 id="manual-stock-title" className="text-sm font-bold text-gray-900 sm:text-base">
+              <h2 id="manual-stock-title" className="text-lg font-bold text-gray-900 sm:text-xl">
                 {heading.title}
               </h2>
-              <p className="line-clamp-2 text-[11px] text-gray-500 sm:text-xs">
+              <p className="line-clamp-2 text-xs text-gray-500 sm:text-sm">
                 {heading.desc}
               </p>
             </div>
@@ -86,8 +92,9 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
           <div className="flex w-full shrink-0 rounded-full bg-gray-100 p-1 sm:w-auto">
             <button
               type="button"
+              disabled={importBusy}
               onClick={() => switchTab('manual')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all sm:flex-none sm:px-4 ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-4 ${
                 tab === 'manual'
                   ? 'bg-black text-[#C6F25E]'
                   : 'text-gray-500 hover:text-gray-900'
@@ -97,8 +104,9 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
             </button>
             <button
               type="button"
+              disabled={importBusy}
               onClick={() => switchTab('import')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all sm:flex-none sm:px-4 ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-4 ${
                 tab === 'import'
                   ? 'bg-black text-[#C6F25E]'
                   : 'text-gray-500 hover:text-gray-900'
@@ -119,7 +127,7 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
               setRows={setRows}
               products={products}
               onAddProduct={() => setPickerOpen(true)}
-              onClose={onClose}
+              onClose={handleClose}
               onSuccess={onSuccess}
             />
           )}
@@ -133,7 +141,7 @@ function ManualStockBody({ products, initialTab, onClose, onSuccess }) {
           )}
 
           {view === 'import' && (
-            <StockImportTab onClose={onClose} onSuccess={onSuccess} />
+            <StockImportTab onClose={handleClose} onSuccess={onSuccess} onBusyChange={setImportBusy} />
           )}
         </div>
       </div>
