@@ -188,11 +188,24 @@ def test_stateless_multiturn_disambiguation(snapshot, indeks):
     assert note == "Melanjutkan perbandingan sebelumnya."
 
 
-def test_llm_chat_service_end_to_end_local_rag():
+def _run_sync_coro(coro):
+    try:
+        coro.send(None)
+    except StopIteration as stop:
+        return stop.value
+    raise AssertionError("Coroutine melakukan await tak terduga pada mode lokal.")
+
+
+def test_llm_chat_service_end_to_end_local_rag(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    from app.services.rag_service import rag_store
+
+    rag_store._bundle = None
+    rag_store._engine = None
     svc = LLMChatService()
 
     # 1. Greeting
-    res_hi = asyncio.run(
+    res_hi = _run_sync_coro(
         svc.generate_reply(
             ChatRequest(message="Halo", user=ChatUserInfo(username="fauzi", role="owner"))
         )
@@ -200,7 +213,7 @@ def test_llm_chat_service_end_to_end_local_rag():
     assert "Asisten AI Toko Subur" in res_hi.reply
 
     # 2. Perbandingan 2 SKU -> hasil Markdown table + sources
-    res_cmp = asyncio.run(
+    res_cmp = _run_sync_coro(
         svc.generate_reply(
             ChatRequest(message="Bandingkan Urea Curah dan KCL Curah")
         )
@@ -210,7 +223,7 @@ def test_llm_chat_service_end_to_end_local_rag():
     assert len(res_cmp.sources) > 0
 
     # 3. Dashboard omzet & kanal dengan context Express
-    res_dash = asyncio.run(
+    res_dash = _run_sync_coro(
         svc.generate_reply(
             ChatRequest(
                 message="Ringkasan omzet dan penjualan per kanal",
@@ -233,7 +246,7 @@ def test_llm_chat_service_end_to_end_local_rag():
     assert "Offline" in res_dash.reply and "Shopee" in res_dash.reply
 
     # 4. Multi-turn via ChatRequest.history
-    res_multi = asyncio.run(
+    res_multi = _run_sync_coro(
         svc.generate_reply(
             ChatRequest(
                 message="Bandingkan keduanya",

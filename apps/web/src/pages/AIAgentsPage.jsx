@@ -134,6 +134,7 @@ function AIAgentsPage() {
 
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const nextIdRef = useRef(1);
 
   useEffect(() => {
     let active = true;
@@ -185,8 +186,9 @@ function AIAgentsPage() {
       .filter((msg) => msg.id !== 'welcome')
       .map((msg) => ({ role: msg.role, content: msg.content }));
 
+    nextIdRef.current += 1;
     const userMsg = {
-      id: `user-${Date.now()}`,
+      id: `user-${nextIdRef.current}`,
       role: 'user',
       content: text,
       timestamp: new Date().toISOString(),
@@ -206,8 +208,9 @@ function AIAgentsPage() {
         includeContext,
       });
 
+      nextIdRef.current += 1;
       const assistantMsg = {
-        id: `assistant-${Date.now()}`,
+        id: `assistant-${nextIdRef.current}`,
         role: 'assistant',
         content: data.reply || 'Maaf, asisten tidak mengembalikan jawaban.',
         sources: Array.isArray(data.sources) ? data.sources : [],

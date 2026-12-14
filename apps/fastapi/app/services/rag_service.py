@@ -1539,7 +1539,7 @@ def run_stateless_rag(
     # 2. Melanjutkan perbandingan setelah klarifikasi SKU ambigu
     if tunggu_skus and skus_baru:
         skus_gabungan = list(dict.fromkeys(tunggu_skus + skus_baru))
-        query_analisis = pertanyaan_asli + " " + " ".join(skus_gabungan)
+        query_analisis = "bandingkan " + " dan ".join(skus_gabungan)
         hasil = analisis_penjualan(query_analisis, indeks, skus_gabungan)
         catatan_konteks = "Melanjutkan perbandingan sebelumnya."
         return hasil, catatan_konteks
