@@ -4,8 +4,11 @@ const assert = require('node:assert/strict');
 
 const {
   validateStockImportCommitPayload,
-  validateStockImportPreviewData,
 } = require('../src/validators/stockValidator');
+
+const {
+  validateStockImportPreviewData,
+} = require('../src/validators/stockImportPreviewValidator');
 
 const PREVIEW_ID = 'a6e8c90e-6a0a-4c22-8de7-7dcb1f20c001';
 
