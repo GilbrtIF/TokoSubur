@@ -141,10 +141,15 @@ def test_uji_stok_dan_lead_time(snapshot):
 def test_anti_halusinasi_cek_narasi():
     bukti = {"E1": "Prediksi KCL adalah 248,09 unit, turun -79,91 unit (-24,36%)."}
     valid = cek_narasi(
-        {"kalimat": [{"teks": "KCL diprediksi turun 248,09 unit.", "bukti": ["E1"]}]},
+        {"kalimat": [{"teks": bukti["E1"], "bukti": ["E1"]}]},
         bukti,
     )
-    assert valid == ["KCL diprediksi turun 248,09 unit. [E1]"]
+    assert valid == [bukti["E1"] + " [E1]"]
+    with pytest.raises(ValueError):
+        cek_narasi(
+            {"kalimat": [{"teks": "KCL diprediksi turun 248,09 unit.", "bukti": ["E1"]}]},
+            bukti,
+        )
 
     # Tolak angka asing
     with pytest.raises(ValueError):
