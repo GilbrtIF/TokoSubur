@@ -53,6 +53,7 @@ const getStocks = async (query) => {
     tanggalOpname: row.tanggal_opname || null,
     stokFisik: toNullableNumber(row.stok_fisik),
     selisih: toNullableNumber(row.selisih),
+    stokSistemOpname: toNullableNumber(row.stok_sistem_opname),
     stokCukupHari: toNullableNumber(row.estimasi_hari_habis),
     status: row.status,
   }));
