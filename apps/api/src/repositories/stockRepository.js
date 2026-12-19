@@ -12,6 +12,7 @@ const STOCK_OVERVIEW_CTE = `
     SELECT DISTINCT ON (sku)
       sku,
       tanggal AS tanggal_opname,
+      stok_sistem AS stok_sistem_opname,
       stok_fisik,
       selisih,
       alasan_selisih
@@ -38,6 +39,7 @@ const STOCK_OVERVIEW_CTE = `
       lo.tanggal_opname,
       lo.stok_fisik,
       lo.selisih,
+      lo.stok_sistem_opname,
       vp.estimasi_hari_habis,
       CASE
         WHEN COALESCE(s.stok, 0) <= COALESCE(rs.stok_pengaman, 2)
@@ -127,6 +129,7 @@ const findStocks = async ({ isSellable, status, search, limit, offset }) => {
       reorder_point,
       CEIL((COALESCE(sales_90.qty, 0)::numeric / 90) * lead_time_hari + safety_stock) AS ambang_batas,
       tanggal_opname,
+      stok_sistem_opname,
       stok_fisik,
       selisih,
       estimasi_hari_habis,

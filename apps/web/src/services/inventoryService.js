@@ -39,6 +39,8 @@ const mapStockRow = (row) => {
     ambangBatas: Number(row.ambangBatas ?? row.reorderPoint ?? 0),
     physicalStock: row.stokFisik ?? '-',
     diff: row.selisih ?? '-',
+    tanggalOpname: row.tanggalOpname ?? null,
+    systemStockAtOpname: row.stokSistemOpname ?? null,
     daysLeft: row.stokCukupHari ?? null,
     status: STATUS_LABELS[normalizedStatus] || row.status || 'Aman',
   };
