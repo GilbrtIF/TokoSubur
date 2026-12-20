@@ -62,3 +62,9 @@ Front-End: Cukup fokus mengerjakan direktori apps/web/.
 Back-End: Cukup fokus mengerjakan direktori apps/api/.
 
 AI Engineer / Data Scientist: Cukup fokus mengerjakan direktori apps/fastapi/.
+
+
+🚀 5. Panduan Deployment (Railway)
+
+Untuk panduan lengkap deploy ke Railway (pengaturan Root Directory, Build/Start Command, Environment Variables untuk bagian Web dan FastAPI khusus, hingga checklist pengujian), silakan baca:
+- [DEPLOY_RAILWAY.md](./DEPLOY_RAILWAY.md)

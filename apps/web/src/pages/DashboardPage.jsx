@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronLeft, ChevronRight, Search,
+  ChevronLeft, ChevronRight, RefreshCw, Search,
 } from 'lucide-react';
 import {
   Area, AreaChart, CartesianGrid, Cell, Line, Pie, PieChart, ResponsiveContainer,
@@ -9,6 +10,7 @@ import {
 } from 'recharts';
 import { useAuth } from '../hooks/useAuth';
 import { useDashboardData } from '../hooks/useDashboardData';
+import { syncActiveForecasts } from '../services/forecastService';
 import { formatCompactRupiah, formatGrowthBadge, growthBadgeType } from '../utils/dashboardUtils';
 import { buildDashboardChannels } from '../utils/dashboardChannels';
 import { currentMonth, formatMonth } from '../utils/monthPeriod';
@@ -31,10 +33,45 @@ function Card({ children, className = '' }) {
 
 function DashboardPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [periodKey, setPeriodKey] = useState(currentMonth);
   const [search, setSearch] = useState('');
   const [forecastPage, setForecastPage] = useState(1);
+  const [syncingForecast, setSyncingForecast] = useState(false);
+  const [syncNotice, setSyncNotice] = useState(null);
   const { summary, summaryLoading, summaryError, previousChannels, previousChannelsLoading, previousChannelsError, trend, previousTrend, trendLoading, forecast, forecastStocks, forecastTotal, forecastMonth, forecastLoading, forecastError, stockProjection, stockLeadTimes, stockProjectionLoading, stockProjectionError } = useDashboardData(periodKey, forecastPage, search);
+
+  const canSyncForecast = user?.role === 'admin';
+  const displayedForecastMonth = forecast?.resolvedMonth || forecastMonth;
+
+  const handleSyncForecast = async () => {
+    if (syncingForecast) return;
+    setSyncingForecast(true);
+    setSyncNotice(null);
+    try {
+      const result = await syncActiveForecasts();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['forecast-monthly-active'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-stock-projection'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['stocks'] }),
+      ]);
+      const rangeInfo = result.forecast_start && result.forecast_end
+        ? ` (${result.forecast_start} s/d ${result.forecast_end})`
+        : '';
+      setSyncNotice({
+        type: 'success',
+        text: `Sinkronisasi N-HiTS selesai: ${result.sku_forecasted_count ?? 0} SKU diperbarui${rangeInfo}.`,
+      });
+    } catch (error) {
+      setSyncNotice({
+        type: 'error',
+        text: error.message || 'Gagal menyinkronkan prediksi N-HiTS.',
+      });
+    } finally {
+      setSyncingForecast(false);
+    }
+  };
   const cards = summary?.cards;
   const trendData = useMemo(() => {
     return trend.map((point, i) => ({
@@ -159,9 +196,47 @@ function DashboardPage() {
 
       <Card>
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div><h2 className="text-[16px] font-semibold leading-tight sm:text-sm">Prediksi Permintaan Stok 1 Bulan ke Depan</h2><p className="mt-1 text-[12px] leading-relaxed text-[#99978F] sm:text-[10px]">Proyeksi kebutuhan stok berdasarkan tren permintaan historis.</p></div>
-          <label className="flex w-full items-center gap-2 rounded-xl border border-[#ECEBE7] bg-[#FAF9F6] px-3 py-3 text-[12px] text-[#A09E96] sm:max-w-[250px] sm:rounded-lg sm:py-2 sm:text-[10px]"><Search size={13}/><input value={search} onChange={(e) => { setSearch(e.target.value); setForecastPage(1); }} placeholder="Cari nama produk atau SKU..." className="w-full bg-transparent outline-none placeholder:text-[#A09E96]"/></label>
+          <div>
+            <h2 className="text-[16px] font-semibold leading-tight sm:text-sm">Prediksi Permintaan Stok 1 Bulan ke Depan</h2>
+            <p className="mt-1 text-[12px] leading-relaxed text-[#99978F] sm:text-[10px]">
+              Proyeksi kebutuhan stok 1 bulan ke depan dari data historis
+              {forecast?.model?.trainSelesai ? ` s/d ${monthLabel(String(forecast.model.trainSelesai).slice(0, 7))}` : ''}
+              {forecast?.model ? ` · Model aktif: ${forecast.model.namaModel}${forecast.model.versiModel ? ` (${forecast.model.versiModel})` : ''}` : ''}.
+            </p>
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            {canSyncForecast && (
+              <button
+                type="button"
+                onClick={handleSyncForecast}
+                disabled={syncingForecast}
+                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#111111] px-3.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#2A2A26] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F25E] disabled:cursor-not-allowed disabled:opacity-60 sm:rounded-lg sm:text-[10px]"
+              >
+                <RefreshCw size={12} className={syncingForecast ? 'animate-spin text-[#C6F25E]' : 'text-[#C6F25E]'} />
+                <span>{syncingForecast ? 'Menyinkronkan N-HiTS...' : 'Sinkronkan N-HiTS'}</span>
+              </button>
+            )}
+            <label className="flex w-full items-center gap-2 rounded-xl border border-[#ECEBE7] bg-[#FAF9F6] px-3 py-3 text-[12px] text-[#A09E96] sm:w-[240px] sm:rounded-lg sm:py-2 sm:text-[10px]"><Search size={13}/><input value={search} onChange={(e) => { setSearch(e.target.value); setForecastPage(1); }} placeholder="Cari nama produk atau SKU..." className="w-full bg-transparent outline-none placeholder:text-[#A09E96]"/></label>
+          </div>
         </div>
+        {syncNotice && (
+          <p
+            role={syncNotice.type === 'error' ? 'alert' : 'status'}
+            className={`mt-3 rounded-xl border px-3 py-2 text-[11px] ${
+              syncNotice.type === 'error'
+                ? 'border-red-200 bg-red-50 text-red-700'
+                : 'border-green-200 bg-green-50 text-green-800'
+            }`}
+          >
+            {syncNotice.text}
+          </p>
+        )}
+        {!syncNotice && forecast?.isFallbackPeriod && (
+          <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+            Data prediksi {monthLabel(forecastMonth)} belum tersedia. Menampilkan prediksi bulanan terakhir ({monthLabel(displayedForecastMonth)}).
+            {canSyncForecast ? ' Klik "Sinkronkan N-HiTS" untuk memperbarui prediksi bulan ini.' : ''}
+          </p>
+        )}
         {forecastLoading ? <p className="py-8 text-center text-xs text-[#99978F]">Memuat prediksi model aktif...</p>
           : forecastError ? <p role="alert" className="py-8 text-center text-xs text-red-600">{forecastError.message}</p>
           : forecastTotal === 0 ? <p className="py-8 text-center text-xs text-[#99978F]">Tidak ada SKU yang cocok.</p>
@@ -171,7 +246,7 @@ function DashboardPage() {
                 const prediction = forecastBySku.get(item.sku);
                 return <article key={item.sku} className="rounded-2xl bg-[#F8F7F4] p-3.5">
                   <div className="mb-3 min-w-0"><strong className="block truncate text-[12px]">{item.name}</strong><span className="text-[10px] text-[#A09E96]">{item.sku}</span></div>
-                  <div className="rounded-xl bg-white px-3 py-2.5"><span className="block text-[9px] font-semibold text-[#AAA89F]">{shortMonthLabel(forecastMonth)}</span><span className="mt-0.5 block text-[12px] font-semibold">{prediction ? `${Math.round(prediction.qtyPrediksi).toLocaleString('id-ID')} ${prediction.satuanStok}` : 'Prediksi belum tersedia'}</span></div>
+                  <div className="rounded-xl bg-white px-3 py-2.5"><span className="block text-[9px] font-semibold text-[#AAA89F]">{shortMonthLabel(displayedForecastMonth)}</span><span className="mt-0.5 block text-[12px] font-semibold">{prediction ? `${Math.round(prediction.qtyPrediksi).toLocaleString('id-ID')} ${prediction.satuanStok}` : 'Prediksi belum tersedia'}</span></div>
                 </article>;
               })}
             </div>
@@ -179,7 +254,7 @@ function DashboardPage() {
               <table className="w-full border-collapse text-left">
                 <thead><tr className="border-b border-[#F0EFEC] text-[9px] font-medium uppercase tracking-wide text-[#A09E96]">
                   <th className="px-3 py-3">Produk &amp; SKU</th>
-                  <th className="px-3 py-3 text-right">Prediksi {monthLabel(forecastMonth)}</th>
+                  <th className="px-3 py-3 text-right">Prediksi {monthLabel(displayedForecastMonth)}</th>
                 </tr></thead>
                 <tbody>{forecastStocks.map((item) => {
                   const prediction = forecastBySku.get(item.sku);
