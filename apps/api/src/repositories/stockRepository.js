@@ -36,18 +36,15 @@ const STOCK_OVERVIEW_CTE = `
       COALESCE(rs.stok_pengaman, 2) AS safety_stock,
       COALESCE(rs.stok_minimum_manual, rs.titik_pesan_ulang, rs.stok_pengaman, 2) AS reorder_point,
       COALESCE(rs.lead_time_hari, 7) AS lead_time_hari,
+      ab.nilai AS ambang_batas,
       lo.tanggal_opname,
       lo.stok_fisik,
       lo.selisih,
       lo.stok_sistem_opname,
       vp.estimasi_hari_habis,
       CASE
-        WHEN COALESCE(s.stok, 0) <= COALESCE(rs.stok_pengaman, 2)
-          OR (vp.estimasi_hari_habis IS NOT NULL AND vp.estimasi_hari_habis <= COALESCE(rs.lead_time_hari, 7))
-          THEN 'kritis'
-        WHEN COALESCE(s.stok, 0) <= COALESCE(rs.stok_minimum_manual, rs.titik_pesan_ulang, rs.stok_pengaman, 2)
-          OR (vp.estimasi_hari_habis IS NOT NULL AND vp.estimasi_hari_habis <= COALESCE(rs.lead_time_hari, 7) * 2)
-          THEN 'waspada'
+        WHEN COALESCE(s.stok, 0) < ab.nilai THEN 'kritis'
+        WHEN COALESCE(s.stok, 0) <= ab.nilai * 1.5 THEN 'waspada'
         ELSE 'aman'
       END AS status
     FROM products p
@@ -55,6 +52,18 @@ const STOCK_OVERVIEW_CTE = `
     LEFT JOIN reorder_settings rs ON rs.sku = p.sku
     LEFT JOIN latest_opname lo ON lo.sku = p.sku
     LEFT JOIN v_proyeksi_stok vp ON vp.sku = p.sku
+    LEFT JOIN LATERAL (
+      SELECT COALESCE(
+        rs.stok_minimum_manual,
+        CEIL(
+          (COALESCE(SUM(ti.qty), 0)::numeric / 90) * COALESCE(rs.lead_time_hari, 7)
+          + COALESCE(rs.stok_pengaman, 2)
+        )
+      ) AS nilai
+      FROM transaction_items ti
+      WHERE ti.sku = p.sku
+        AND ti.tanggal BETWEEN (CURRENT_DATE - 89) AND CURRENT_DATE
+    ) ab ON TRUE
     WHERE p.is_active = TRUE
   )
 `;
@@ -127,7 +136,7 @@ const findStocks = async ({ isSellable, status, search, limit, offset }) => {
       stok_sistem,
       safety_stock,
       reorder_point,
-      CEIL((COALESCE(sales_90.qty, 0)::numeric / 90) * lead_time_hari + safety_stock) AS ambang_batas,
+      ambang_batas,
       tanggal_opname,
       stok_sistem_opname,
       stok_fisik,
@@ -135,12 +144,6 @@ const findStocks = async ({ isSellable, status, search, limit, offset }) => {
       estimasi_hari_habis,
       status
     FROM paged_stocks
-    LEFT JOIN LATERAL (
-      SELECT SUM(ti.qty) AS qty
-      FROM transaction_items ti
-      WHERE ti.sku = paged_stocks.sku
-        AND ti.tanggal BETWEEN (CURRENT_DATE - 89) AND CURRENT_DATE
-    ) sales_90 ON TRUE
     ORDER BY product_id ASC
   `;
 
