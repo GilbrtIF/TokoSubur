@@ -7,12 +7,11 @@ import logo from '../../assets/suburonline-logo.png';
 function MobileHeader() {
   const { logout } = useAuth();
   const pathname = useLocation().pathname;
-  const isDashboard = pathname === '/dashboard';
   const [menuPath, setMenuPath] = useState(null);
   const menuOpen = menuPath === pathname;
 
   return (
-    <header className={`fixed left-0 top-0 z-50 flex w-full min-w-0 items-center justify-between gap-2 border-b border-[#E9E8E4] px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 sm:px-4 md:hidden ${isDashboard ? 'bg-[#FAF9F6]' : 'bg-white'}`}>
+    <header className={`fixed left-0 top-0 z-50 flex w-full min-w-0 items-center justify-between gap-2 border-b border-[#E9E8E4] px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 sm:px-4 md:hidden bg-[#FAF9F6]`}>
       <Link to="/dashboard" className="flex min-w-0 items-center gap-2">
         <img src={logo} alt="" className="h-8 w-8 shrink-0 object-contain" />
         <span className="truncate text-base font-bold tracking-tight text-gray-900 sm:text-lg">SuburOnline</span>
