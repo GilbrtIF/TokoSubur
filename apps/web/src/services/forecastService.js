@@ -46,9 +46,8 @@ export const currentForecastMonth = (referenceDate = new Date()) => {
   return `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
 };
 
-<<<<<<< HEAD
 const toMonthlyItem = (sku, row) => {
-  if (!row || !Number.isFinite(Number(row.qtyPrediksi))) return null;
+  if (!row || row.qtyPrediksi == null || !Number.isFinite(Number(row.qtyPrediksi))) return null;
   const hasBounds = row.qtyBawah != null && row.qtyAtas != null;
   return {
     sku,
@@ -62,11 +61,8 @@ const toMonthlyItem = (sku, row) => {
   };
 };
 
-// GET /api/forecasts: prioritaskan agregasi prediksi harian lengkap untuk bulan target,
-// lalu fallback ke granularitas 'bulanan' (bulan target atau bulan bulanan terakhir yang tersedia).
-=======
-// Gunakan total bulanan model aktif, atau jumlahkan satu bulan penuh prediksi harian.
->>>>>>> 34e2595bcf95c24fec64db44f93caaf8a57f1b8d
+// GET /api/forecasts: gunakan total bulanan model aktif atau jumlahkan satu bulan penuh prediksi harian
+// untuk bulan target; jika bulan target belum tersedia, fallback ke periode bulanan terakhir model aktif.
 export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
   const [year, monthNumber] = month.split('-').map(Number);
   const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
@@ -92,106 +88,85 @@ export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
       };
     }
 
-<<<<<<< HEAD
-    // 1. Coba baca prediksi harian lengkap untuk bulan target.
-    const dailyResponses = await Promise.all(
-      skus.map((sku) =>
-        api.get('/forecasts', {
-          params: { runId: model.runId, sku, from, to, granularitas: 'harian', limit: days },
-        }),
-      ),
-    );
-
-    const itemBySku = new Map();
-    const missingSkus = [];
-
-    dailyResponses.forEach((response, index) => {
-=======
-    const readForecast = async (sku, granularitas, limit) => {
-      const response = await api.get('/forecasts', {
-        params: { runId: model.runId, sku, from, to, granularitas, limit },
-      });
->>>>>>> 34e2595bcf95c24fec64db44f93caaf8a57f1b8d
+    const readForecast = async (params) => {
+      const response = await api.get('/forecasts', { params });
       const payload = response.data;
       if (payload?.status !== 'success' || !Array.isArray(payload.data)) {
         throw new Error('Format data forecast tidak sesuai.');
       }
       return payload;
     };
-    const items = await Promise.all(skus.map(async (sku) => {
-      let payload = await readForecast(sku, 'bulanan', 1);
-      let expected = 1;
-      if (payload.data.length === 0) {
-        payload = await readForecast(sku, 'harian', days);
-        expected = days;
-      }
-      const rows = payload.data;
-<<<<<<< HEAD
-      const isCompleteDaily =
-        Number(payload.meta?.total) === days &&
-        rows.length === days &&
-        new Set(rows.map((row) => String(row.periode).slice(0, 10))).size === days &&
-        rows.every((row) => Number.isFinite(Number(row.qtyPrediksi)));
 
-      if (isCompleteDaily) {
-        const hasBounds = rows.every((row) => row.qtyBawah != null && row.qtyAtas != null);
-        itemBySku.set(skus[index], {
-          sku: skus[index],
-          nama: rows[0].nama,
-          satuanStok: rows[0].satuanStok,
-          qtyPrediksi: rows.reduce((sum, row) => sum + Number(row.qtyPrediksi), 0),
-          qtyBawah: hasBounds ? rows.reduce((sum, row) => sum + Number(row.qtyBawah), 0) : null,
-          qtyAtas: hasBounds ? rows.reduce((sum, row) => sum + Number(row.qtyAtas), 0) : null,
-          granularitas: 'harian',
-          periode: month,
+    const itemBySku = new Map();
+
+    // 1. Coba baca prediksi untuk bulan target: prioritaskan granularitas 'bulanan',
+    // lalu fallback ke agregasi 'harian' lengkap satu bulan penuh.
+    await Promise.all(
+      skus.map(async (sku) => {
+        const monthlyPayload = await readForecast({
+          runId: model.runId, sku, from, to, granularitas: 'bulanan', limit: 1,
         });
-      } else {
-        missingSkus.push(skus[index]);
-      }
-    });
-
-    // 2. Fallback ke granularitas 'bulanan' untuk bulan target pada SKU yang belum lengkap hariannya.
-    if (missingSkus.length > 0) {
-      const monthlyTargetResponses = await Promise.all(
-        missingSkus.map((sku) =>
-          api.get('/forecasts', {
-            params: { runId: model.runId, sku, from, to, granularitas: 'bulanan', limit: 1 },
-          }),
-        ),
-      );
-      monthlyTargetResponses.forEach((response, index) => {
-        const payload = response.data;
-        if (payload?.status === 'success' && Array.isArray(payload.data) && payload.data.length > 0) {
-          const mapped = toMonthlyItem(missingSkus[index], payload.data[0]);
-          if (mapped) itemBySku.set(missingSkus[index], mapped);
+        const monthlyRows = monthlyPayload.data;
+        if (
+          Number(monthlyPayload.meta?.total) === 1 &&
+          monthlyRows.length === 1 &&
+          monthlyRows[0].qtyPrediksi != null &&
+          Number.isFinite(Number(monthlyRows[0].qtyPrediksi))
+        ) {
+          const mapped = toMonthlyItem(sku, monthlyRows[0]);
+          if (mapped) {
+            itemBySku.set(sku, mapped);
+            return;
+          }
         }
-      });
-    }
+
+        const dailyPayload = await readForecast({
+          runId: model.runId, sku, from, to, granularitas: 'harian', limit: days,
+        });
+        const dailyRows = dailyPayload.data;
+        const isCompleteDaily =
+          Number(dailyPayload.meta?.total) === days &&
+          dailyRows.length === days &&
+          new Set(dailyRows.map((row) => String(row.periode).slice(0, 10))).size === days &&
+          dailyRows.every((row) => row.qtyPrediksi != null && Number.isFinite(Number(row.qtyPrediksi)));
+
+        if (isCompleteDaily) {
+          const hasBounds = dailyRows.every((row) => row.qtyBawah != null && row.qtyAtas != null);
+          itemBySku.set(sku, {
+            sku,
+            nama: dailyRows[0].nama,
+            satuanStok: dailyRows[0].satuanStok,
+            qtyPrediksi: dailyRows.reduce((sum, row) => sum + Number(row.qtyPrediksi), 0),
+            qtyBawah: hasBounds ? dailyRows.reduce((sum, row) => sum + Number(row.qtyBawah), 0) : null,
+            qtyAtas: hasBounds ? dailyRows.reduce((sum, row) => sum + Number(row.qtyAtas), 0) : null,
+            granularitas: 'harian',
+            periode: month,
+          });
+        }
+      }),
+    );
 
     let resolvedMonth = month;
     let isFallbackPeriod = false;
 
-    // 3. Jika bulan target belum memiliki data sama sekali, tampilkan periode bulanan terakhir model aktif.
+    // 2. Jika bulan target belum memiliki data sama sekali, tampilkan periode bulanan terakhir model aktif.
     if (itemBySku.size === 0 && skus.length > 0) {
-      const latestMonthlyResponses = await Promise.all(
-        skus.map((sku) =>
-          api.get('/forecasts', {
-            params: { runId: model.runId, sku, granularitas: 'bulanan', limit: 12 },
-          }),
-        ),
-      );
       const latestPeriods = [];
-      latestMonthlyResponses.forEach((response, index) => {
-        const payload = response.data;
-        if (payload?.status === 'success' && Array.isArray(payload.data) && payload.data.length > 0) {
-          const latestRow = payload.data[payload.data.length - 1];
-          const mapped = toMonthlyItem(skus[index], latestRow);
-          if (mapped) {
-            itemBySku.set(skus[index], mapped);
-            latestPeriods.push(mapped.periode);
+      await Promise.all(
+        skus.map(async (sku) => {
+          const payload = await readForecast({
+            runId: model.runId, sku, granularitas: 'bulanan', limit: 12,
+          });
+          if (payload.data.length > 0) {
+            const latestRow = payload.data[payload.data.length - 1];
+            const mapped = toMonthlyItem(sku, latestRow);
+            if (mapped) {
+              itemBySku.set(sku, mapped);
+              latestPeriods.push(mapped.periode);
+            }
           }
-        }
-      });
+        }),
+      );
       if (latestPeriods.length > 0) {
         resolvedMonth = latestPeriods.sort().at(-1);
         isFallbackPeriod = resolvedMonth !== month;
@@ -211,20 +186,6 @@ export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
       to,
       items,
     };
-=======
-      if (Number(payload.meta?.total) !== expected || rows.length !== expected
-        || new Set(rows.map((row) => String(row.periode).slice(0, 10))).size !== expected
-        || rows.some((row) => row.qtyPrediksi == null || !Number.isFinite(Number(row.qtyPrediksi)))) return null;
-      const hasBounds = rows.every((row) => row.qtyBawah != null && row.qtyAtas != null);
-      return {
-        sku, nama: rows[0].nama, satuanStok: rows[0].satuanStok,
-        qtyPrediksi: rows.reduce((sum, row) => sum + Number(row.qtyPrediksi), 0),
-        qtyBawah: hasBounds ? rows.reduce((sum, row) => sum + Number(row.qtyBawah), 0) : null,
-        qtyAtas: hasBounds ? rows.reduce((sum, row) => sum + Number(row.qtyAtas), 0) : null,
-      };
-    }));
-    return { model, month, from, to, items: items.filter(Boolean) };
->>>>>>> 34e2595bcf95c24fec64db44f93caaf8a57f1b8d
   } catch (error) {
     throw new Error(extractError(error, 'Gagal memuat prediksi model aktif.'), { cause: error });
   }

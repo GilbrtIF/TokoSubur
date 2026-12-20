@@ -74,7 +74,9 @@ export function useDashboardData(selectedMonth, forecastPage = 1, forecastSearch
     queryFn: getChannels,
   });
 
-  const forecastMonth = selectedMonth;
+  // Target prediksi 1 bulan ke depan adalah bulan kalender setelah bulan terpilih
+  // (mis. data Oktober -> prediksi November, data November -> prediksi Desember).
+  const forecastMonth = shiftMonth(selectedMonth, 1);
   const forecastStocksQuery = useQuery({
     queryKey: ['dashboard-forecast-stocks', forecastPage, forecastSearch],
     queryFn: () => fetchStocks({ search: forecastSearch, limit: 5, offset: (forecastPage - 1) * 5 }),
