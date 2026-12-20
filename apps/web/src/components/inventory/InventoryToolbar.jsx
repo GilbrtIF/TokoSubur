@@ -19,13 +19,14 @@ function InventoryToolbar({
   const filters = ['All', 'Aman', 'Waspada', 'Kritis', 'Selisih Opname'];
 
   return (
-    <div className="mb-6 flex min-w-0 flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-[0_2px_10px_rgb(0,0,0,0.02)] md:flex-row md:items-center md:justify-between">
+    <div className="mb-4 rounded-2xl border border-gray-200 bg-white p-4 md:p-6">
+    <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
 
       {/* Search Bar */}
       <div className="relative w-full min-w-0 md:w-1/2">
         <Search
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-          size={18}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          size={16}
         />
 
         <input
@@ -33,7 +34,7 @@ function InventoryToolbar({
           placeholder="Cari SKU atau nama produk..."
           value={localSearch}
           onChange={handleSearch}
-          className="h-11 w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-11 pr-4 text-sm text-gray-700 outline-none transition-all placeholder:text-gray-400 focus:border-[#A3CC45] focus:bg-white focus:ring-2 focus:ring-[#A3CC45]/20"
+          className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm"
         />
       </div>
 
@@ -55,6 +56,7 @@ function InventoryToolbar({
         ))}
       </div>
 
+    </div>
     </div>
   );
 }
