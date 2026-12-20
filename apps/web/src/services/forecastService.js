@@ -46,6 +46,7 @@ export const currentForecastMonth = (referenceDate = new Date()) => {
   return `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
 };
 
+<<<<<<< HEAD
 const toMonthlyItem = (sku, row) => {
   if (!row || !Number.isFinite(Number(row.qtyPrediksi))) return null;
   const hasBounds = row.qtyBawah != null && row.qtyAtas != null;
@@ -63,6 +64,9 @@ const toMonthlyItem = (sku, row) => {
 
 // GET /api/forecasts: prioritaskan agregasi prediksi harian lengkap untuk bulan target,
 // lalu fallback ke granularitas 'bulanan' (bulan target atau bulan bulanan terakhir yang tersedia).
+=======
+// Gunakan total bulanan model aktif, atau jumlahkan satu bulan penuh prediksi harian.
+>>>>>>> 34e2595bcf95c24fec64db44f93caaf8a57f1b8d
 export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
   const [year, monthNumber] = month.split('-').map(Number);
   const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
@@ -88,6 +92,7 @@ export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
       };
     }
 
+<<<<<<< HEAD
     // 1. Coba baca prediksi harian lengkap untuk bulan target.
     const dailyResponses = await Promise.all(
       skus.map((sku) =>
@@ -101,11 +106,27 @@ export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
     const missingSkus = [];
 
     dailyResponses.forEach((response, index) => {
+=======
+    const readForecast = async (sku, granularitas, limit) => {
+      const response = await api.get('/forecasts', {
+        params: { runId: model.runId, sku, from, to, granularitas, limit },
+      });
+>>>>>>> 34e2595bcf95c24fec64db44f93caaf8a57f1b8d
       const payload = response.data;
       if (payload?.status !== 'success' || !Array.isArray(payload.data)) {
         throw new Error('Format data forecast tidak sesuai.');
       }
+      return payload;
+    };
+    const items = await Promise.all(skus.map(async (sku) => {
+      let payload = await readForecast(sku, 'bulanan', 1);
+      let expected = 1;
+      if (payload.data.length === 0) {
+        payload = await readForecast(sku, 'harian', days);
+        expected = days;
+      }
       const rows = payload.data;
+<<<<<<< HEAD
       const isCompleteDaily =
         Number(payload.meta?.total) === days &&
         rows.length === days &&
@@ -190,6 +211,20 @@ export const fetchActiveMonthlyForecasts = async ({ skus, month }) => {
       to,
       items,
     };
+=======
+      if (Number(payload.meta?.total) !== expected || rows.length !== expected
+        || new Set(rows.map((row) => String(row.periode).slice(0, 10))).size !== expected
+        || rows.some((row) => row.qtyPrediksi == null || !Number.isFinite(Number(row.qtyPrediksi)))) return null;
+      const hasBounds = rows.every((row) => row.qtyBawah != null && row.qtyAtas != null);
+      return {
+        sku, nama: rows[0].nama, satuanStok: rows[0].satuanStok,
+        qtyPrediksi: rows.reduce((sum, row) => sum + Number(row.qtyPrediksi), 0),
+        qtyBawah: hasBounds ? rows.reduce((sum, row) => sum + Number(row.qtyBawah), 0) : null,
+        qtyAtas: hasBounds ? rows.reduce((sum, row) => sum + Number(row.qtyAtas), 0) : null,
+      };
+    }));
+    return { model, month, from, to, items: items.filter(Boolean) };
+>>>>>>> 34e2595bcf95c24fec64db44f93caaf8a57f1b8d
   } catch (error) {
     throw new Error(extractError(error, 'Gagal memuat prediksi model aktif.'), { cause: error });
   }

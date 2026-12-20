@@ -4,6 +4,20 @@ import PropTypes from 'prop-types';
 const formatDaysLeft = (days) =>
   days === null || days === undefined ? '-' : `${days} hari`;
 
+const formatCatatanOpname = (item) => {
+  if (!item.tanggalOpname) return null;
+  const tanggal = new Date(item.tanggalOpname).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const sistem =
+    item.systemStockAtOpname === null || item.systemStockAtOpname === undefined
+      ? ''
+      : ` · sistem ${item.systemStockAtOpname}`;
+  return `opname ${tanggal}${sistem}`;
+};
+
 function InventoryTable({ data }) {
   if (data.length === 0) {
     return (
@@ -22,8 +36,8 @@ function InventoryTable({ data }) {
             <tr>
               <th className="px-6 py-4">Nama Produk</th>
               <th className="px-4 py-4 text-center">Stok Sistem</th>
-              <th className="px-4 py-4 text-center">Stok Fisik</th>
-              <th className="px-4 py-4 text-center">Selisih Opname</th>
+              <th title="Hasil hitung langsung di gudang pada opname terakhir." className="px-4 py-4 text-center">Stok Fisik</th>
+              <th title="Stok fisik dikurangi stok sistem pada tanggal opname terakhir. Tidak berubah sampai ada opname berikutnya." className="px-4 py-4 text-center">Selisih Opname</th>
               <th className="px-4 py-4 text-center">Stok Cukup</th>
               <th title="Rata-rata penjualan harian 90 hari terakhir × lead time + stok pengaman dari pengaturan pemesanan ulang; dibulatkan ke atas." className="max-w-36 px-4 py-4 text-center leading-tight">Ambang Batas</th>
               <th className="px-6 py-4">Status</th>
@@ -42,7 +56,14 @@ function InventoryTable({ data }) {
                     </p>
                   </td>
                   <td className="px-4 py-4 text-center">{item.systemStock}</td>
-                  <td className="px-4 py-4 text-center">{item.physicalStock}</td>
+                  <td className="px-4 py-4 text-center">
+                    {item.physicalStock}
+                    {item.tanggalOpname && (
+                      <p className="text-[10px] font-normal text-gray-400">
+                        {formatCatatanOpname(item)}
+                      </p>
+                    )}
+                  </td>
                   <td
                     className={`px-4 py-4 text-center font-medium ${
                       isNegativeDiff ? 'text-red-500' : 'text-gray-400'
@@ -97,6 +118,11 @@ function InventoryTable({ data }) {
                 <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Stok Fisik</p>
                   <p className="text-sm font-bold text-gray-900">{item.physicalStock}</p>
+                  {item.tanggalOpname && (
+                    <p className="mt-0.5 text-[10px] text-gray-400">
+                      {formatCatatanOpname(item)}
+                    </p>
+                  )}
                 </div>
                 <div className="min-w-0 rounded-lg bg-[#FAF9F6] p-2">
                   <p className="mb-1 text-[10px] text-gray-400">Selisih Opname</p>

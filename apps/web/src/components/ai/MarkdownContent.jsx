@@ -114,7 +114,7 @@ function MarkdownContent({ content }) {
   }
 
   return (
-    <div className="space-y-2.5 text-[13px] leading-relaxed text-gray-800">
+    <div className="min-w-0 space-y-2.5 text-sm leading-relaxed text-gray-800 [overflow-wrap:anywhere] sm:text-[13px]">
       {blocks.map((block, bIdx) => {
         if (block.type === 'paragraph') {
           return <p key={bIdx}>{renderInline(block.text)}</p>;
@@ -136,7 +136,10 @@ function MarkdownContent({ content }) {
           return (
             <div
               key={bIdx}
-              className="overflow-x-auto rounded-xl border border-[#ECEBE7] bg-[#FAF9F6]"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel jawaban AI, geser untuk melihat semua kolom"
+              className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[#ECEBE7] bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-black"
             >
               <table className="min-w-full border-collapse text-left text-[11px]">
                 <thead>
