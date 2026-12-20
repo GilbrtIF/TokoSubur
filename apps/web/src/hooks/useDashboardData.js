@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchDashboardSummary } from '../services/dashboardService';
 import { fetchSalesSeries } from '../services/analyticsService';
-import { currentForecastMonth, fetchActiveMonthlyForecasts, fetchStockProjection } from '../services/forecastService';
+import { fetchActiveMonthlyForecasts, fetchStockProjection } from '../services/forecastService';
 import { getChannels } from '../services/transactionService';
 import { fetchReorderSettings } from '../services/settingsService';
 import { fetchStocks } from '../services/inventoryService';
@@ -74,7 +74,7 @@ export function useDashboardData(selectedMonth, forecastPage = 1, forecastSearch
     queryFn: getChannels,
   });
 
-  const forecastMonth = currentForecastMonth();
+  const forecastMonth = selectedMonth;
   const forecastStocksQuery = useQuery({
     queryKey: ['dashboard-forecast-stocks', forecastPage, forecastSearch],
     queryFn: () => fetchStocks({ search: forecastSearch, limit: 5, offset: (forecastPage - 1) * 5 }),
