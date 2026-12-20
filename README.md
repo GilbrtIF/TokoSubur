@@ -103,9 +103,3 @@ Di folder `apps/web`, jalankan `npm run lint` dan `npm run build` untuk memeriks
 Untuk pengujian manual, impor pasangan collection dan environment **Local** atau **Deployed** dari folder Postman. Pilih environment yang sesuai, lalu jalankan `POST /api/authentications` terlebih dahulu agar token disimpan untuk request berikutnya. Untuk impor berkas, pilih ulang fixture pada tab **Body** jika lokasi berkas berubah. Pengujian tulis dilewati selama `allowWrites=false`. Panduan Postman menjelaskan request yang memerlukan `internalApiKey` atau `serviceKey`. [Koleksi, environment, dan petunjuk Postman](apps/api/postman/README.md)
 
 Laporan black-box tanggal 17 Desember 2026 mencatat **82 dari 153 kasus lulus**, 42 terhalang, dan 29 belum diuji. Dari kasus yang lulus, 78 menguji API lokal dan 4 menguji antarmuka web deployment. Cakupannya meliputi login, pembacaan data, pratinjau impor, prakiraan, dan filter periode dasbor. Angka tersebut merangkum uji fungsional pada lingkungan yang tercantum. [Laporan dan rincian hasil pengujian](outputs/01a27d64-10c2-7080-92cb-49a4cad0b888/blackbox_report.md)
-
-## Dokumentasi proyek
-
-- [Arsitektur aplikasi dan koneksi antarlayanan](docs/ARSITEKTUR_APLIKASI_TERKINI.md)
-- [ERD per kelompok tabel](docs/ERD_PER_KELOMPOK.md)
-- [Bukti implementasi React, custom hook, global state, CRUD, dan integrasi FastAPI](docs/BUKTI_IMPLEMENTASI_TOKOSUBUR.md)
